@@ -198,6 +198,7 @@ export default function App() {
   const [authBusy, setAuthBusy] = useState(false)
   const [contactModalOpen, setContactModalOpen] = useState(false)
   const [lineLinked, setLineLinked] = useState(false)
+  const [linePromptDismissed, setLinePromptDismissed] = useState(false)
   const [lineEnabled, setLineEnabled] = useState(false)
   const [lineCode, setLineCode] = useState('')
   const [lineCodeExpiresAt, setLineCodeExpiresAt] = useState('')
@@ -803,6 +804,7 @@ export default function App() {
       if (!session) {
         setProfile(null)
         setLineLinked(false)
+        setLinePromptDismissed(false)
         setLineCode('')
         setLineConnectError('')
         setAuthUserId(null)
@@ -1151,14 +1153,14 @@ export default function App() {
           </div>
         )}
 
-        {sessionState === 'signed-in' && profile?.staff_directory_id != null && lineEnabled && !lineLinked && (
+        {sessionState === 'signed-in' && profile?.staff_directory_id != null && lineEnabled && !lineLinked && !linePromptDismissed && (
           <div className="modal-backdrop line-connect-backdrop">
             <section className="request-detail-modal line-connect-modal" role="dialog" aria-modal="true" aria-labelledby="line-connect-title">
               <div className="line-connect-brand">
                 <div className="line-connect-logo"><MessageCircle size={28}/></div>
                 <span className="section-kicker">NSO CONNECT | SWD</span>
                 <h3 id="line-connect-title">เชื่อมต่อ LINE เพื่อรับแจ้งเตือน</h3>
-                <p>กรุณาทำทั้ง 2 ขั้นตอนให้เรียบร้อยก่อนเข้าใช้งานระบบแลกเวร</p>
+                <p>เชื่อมต่อ LINE เพื่อรับการแจ้งเตือนคำขอแลกเวรและรายการรออนุมัติ หรือเลือกเชื่อมต่อภายหลังได้ โดยยังใช้งานระบบได้ตามปกติ</p>
               </div>
               <div className="line-connect-steps">
                 <div className="line-connect-step">
@@ -1192,6 +1194,7 @@ export default function App() {
                 {lineStatusLoading ? <><span className="spinner"/> กำลังตรวจสอบสถานะการเชื่อมต่อ…</> : <><span className="line-waiting-dot"/> รอการยืนยันจาก LINE OA ระบบจะเปิดให้ใช้งานเองเมื่อเชื่อมสำเร็จ</>}
               </div>
               <p className="line-connect-note">หากยังไม่ได้เพิ่มเพื่อน กรุณาเพิ่มเพื่อนก่อนส่งรหัส หากรหัสหมดอายุสามารถสร้างใหม่ได้</p>
+              <button type="button" className="secondary-button line-connect-later" onClick={() => setLinePromptDismissed(true)}>เชื่อมต่อภายหลัง</button>
             </section>
           </div>
         )}
