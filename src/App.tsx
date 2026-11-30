@@ -799,8 +799,9 @@ export default function App() {
       setSessionState('signed-in')
       await loadProfile(data.session.user.id)
     })
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
       setSessionState(session ? 'signed-in' : 'signed-out')
+      if (session && event === 'SIGNED_IN') setLinePromptDismissed(false)
       if (!session) {
         setProfile(null)
         setLineLinked(false)
