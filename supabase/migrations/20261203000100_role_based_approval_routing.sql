@@ -20,16 +20,26 @@ declare
 $old$;
   v_new text := $new$
   -- Route by the requester's organizational role.
-  -- General staff: unit head; if absent, group head; then nursing head.
+  -- General staff: unit head, or group head when no unit head exists; then nursing head.
   -- Unit heads: group head, then nursing head.
   -- Group heads: nursing head only.
   if replace(trim(coalesce(v_requester.org_role,'')),' ','')='หัวหน้างาน' then
-    v_unit_skipped:=true;
-    if v_group_id is null then
+    if v_unit_id is not null then
       v_group_id:=v_final_id;
-    end if;
-    if v_group_id=v_final_id then
-      v_final_skipped:=true;
+      v_group_skipped:=true;
+      v_final_skipped:=false;
+      if v_unit_id=v_final_id then
+        v_unit_skipped:=true;
+      end if;
+    else
+      v_unit_skipped:=true;
+      if v_group_id is null then
+        v_group_id:=v_final_id;
+      end if;
+      v_group_skipped:=false;
+      if v_group_id=v_final_id then
+        v_final_skipped:=true;
+      end if;
     end if;
   elsif replace(trim(coalesce(v_requester.org_role,'')),' ','')='หัวหน้ากลุ่มงาน' then
     v_unit_skipped:=true;
