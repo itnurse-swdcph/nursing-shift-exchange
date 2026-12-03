@@ -10,7 +10,7 @@ const json = (status: number, body: Record<string, unknown>) =>
   new Response(JSON.stringify(body), { status, headers: corsHeaders });
 
 const appUrl = "https://itnurse-swdcph.github.io/nursing-shift-exchange/";
-const flexMessage = (title: string, detail: string, accent = "#0F766E") => ({
+const flexMessage = (title: string, detail: string, accent = "#0F766E", actions: Array<{label:string; token:string}> = []) => ({
   type: "flex",
   altText: title + " — " + detail.replace(/\s+/g, " ").slice(0, 180),
   contents: {
@@ -32,11 +32,15 @@ const flexMessage = (title: string, detail: string, accent = "#0F766E") => ({
       ]
     },
     footer: {
-      type: "box", layout: "vertical", paddingAll: "16px",
-      contents: [{
-        type: "button", style: "primary", color: accent,
-        action: { type: "uri", label: "เปิดระบบแลกเวร", uri: appUrl }
-      }]
+      type: "box", layout: "vertical", paddingAll: "14px", spacing: "sm",
+      contents: [
+        ...actions.map((item, index) => ({
+          type: "button", style: index === 0 ? "primary" : "secondary",
+          color: index === 0 ? accent : "#B83232",
+          action: { type: "postback", label: item.label, data: "t=" + encodeURIComponent(item.token), displayText: item.label }
+        })),
+        { type: "button", style: "link", action: { type: "uri", label: "เปิดระบบแลกเวร", uri: appUrl } }
+      ]
     },
     styles: { footer: { separator: true, separatorColor: "#D9E2EC" } }
   }
@@ -85,7 +89,7 @@ Deno.serve(async (req: Request) => {
   if (!requestId || !["request_submitted", "workflow_updated"].includes(action)) return json(400, { error: "คำสั่งแจ้งเตือนไม่ถูกต้อง" });
 
   const { data: request, error: requestError } = await admin.from("shift_change_requests")
-    .select("id,requester_user_id,requester_staff_directory_id,requester_name,requester_unit_name,recipient_user_id,recipient_staff_directory_id,recipient_name,request_type,shift_date,shift_period,status")
+    .select("id,requester_user_id,requester_staff_directory_id,requester_name,requester_unit_name,recipient_user_id,recipient_staff_directory_id,recipient_name,request_type,shift_date,shift_period,replacement_required,replacement_date,replacement_period,requester_note,status")
     .eq("id", requestId).maybeSingle();
   if (requestError || !request) return json(404, { error: "ไม่พบคำขอแลกเวร" });
 
@@ -124,6 +128,23 @@ Deno.serve(async (req: Request) => {
   const shiftText = shiftLabels[String(request.shift_period)] || String(request.shift_period || "");
   const typeText = typeLabels[String(request.request_type)] || String(request.request_type || "");
   const summary = "วันที่ " + dateText + " เวร" + shiftText + " (" + typeText + ")";
+  const thaiDate = (value: unknown) => {
+    const raw = String(value || "");
+    const parts = raw.split("-");
+    return parts.length === 3 ? parts[2] + "/" + parts[1] + "/" + String(Number(parts[0]) + 543) : raw;
+  };
+  const replacementText = request.replacement_required
+    ? "ทดแทนวันที่ " + thaiDate(request.replacement_date) + " เวร" + (shiftLabels[String(request.replacement_period)] || String(request.replacement_period || ""))
+    : "ไม่ต้องทดแทนเวร";
+  const detail = [
+    "ผู้ขอแลกเวร: " + String(request.requester_name || "-"),
+    "ผู้รับแลกเวร: " + String(request.recipient_name || "-"),
+    "วันที่ขอแลก: " + thaiDate(request.shift_date),
+    "เวรที่ขอแลก: เวร" + shiftText,
+    "ประเภท: " + typeText,
+    "เงื่อนไข: " + replacementText,
+    request.requester_note ? "หมายเหตุ: " + String(request.requester_note) : ""
+  ].filter(Boolean).join("\\n");
 
   if (action === "request_submitted") {
     let recipientUserId = request.recipient_user_id as string | null;
@@ -136,7 +157,7 @@ Deno.serve(async (req: Request) => {
       targets.push({
         userId: recipientUserId,
         eventType: "request_submitted",
-        message: "มีคำขอแลกเวรใหม่จาก " + request.requester_name + " " + summary + " กรุณาเปิดระบบแลกเวรเพื่อตรวจสอบและตอบรับ",
+        message: detail,
       });
     }
   } else {
@@ -153,7 +174,7 @@ Deno.serve(async (req: Request) => {
               targets.push({
                 userId: leader.user_id,
                 eventType: "approval_refer_head",
-                message: "มีคำขอเวร Refer รอหัวหน้าทีมการพยาบาลส่งต่ออนุมัติจาก " + request.requester_name + " " + summary + " กรุณาเปิดระบบแลกเวรเพื่อตรวจสอบ",
+                message: detail,
               });
             }
           }
@@ -169,7 +190,7 @@ Deno.serve(async (req: Request) => {
           targets.push({
             userId: approverUserId,
             eventType: "approval_" + approval.step_code,
-            message: "มีคำขอแลกเวรรออนุมัติจาก " + request.requester_name + " " + summary + " กรุณาเปิดระบบแลกเวรเพื่อตรวจสอบ",
+            message: detail,
           });
         }
       }
@@ -245,10 +266,32 @@ Deno.serve(async (req: Request) => {
     }
 
     try {
+      const actionButtons: Array<{label:string; token:string}> = [];
+      const actionSpecs: Array<{actionCode:string; label:string; expectedStep:string|null}> =
+        target.eventType === "request_submitted"
+          ? [{actionCode:"recipient_accept",label:"ตอบรับ",expectedStep:null},{actionCode:"recipient_reject",label:"ไม่ตอบรับ",expectedStep:null}]
+          : target.eventType.startsWith("approval_")
+            ? [{actionCode:"approval_approve",label:"อนุมัติ",expectedStep:target.eventType.slice("approval_".length)},{actionCode:"approval_reject",label:"ไม่อนุมัติ",expectedStep:target.eventType.slice("approval_".length)}]
+            : [];
+      for (const spec of actionSpecs) {
+        const rawToken = crypto.randomUUID() + crypto.randomUUID();
+        const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(rawToken));
+        const tokenHash = Array.from(new Uint8Array(digest)).map(v => v.toString(16).padStart(2,"0")).join("");
+        const { error: tokenError } = await admin.rpc("line_create_action_token", {
+          p_token_hash: tokenHash,
+          p_request_id: requestId,
+          p_intended_user_id: target.userId,
+          p_action_code: spec.actionCode,
+          p_expected_status: String(request.status),
+          p_expected_step: spec.expectedStep,
+        });
+        if (!tokenError) actionButtons.push({label:spec.label,token:rawToken});
+        else console.error("Could not create LINE action token", tokenError.message);
+      }
       const lineResponse = await fetch("https://api.line.me/v2/bot/message/push", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + accessToken },
-        body: JSON.stringify({ to: lineLink.line_user_id, messages: [flexMessage(flexTitles[target.eventType] || "แจ้งเตือนระบบแลกเวร", target.message, target.eventType.includes("approved") ? "#0F766E" : target.eventType.includes("rejected") || target.eventType.includes("cancelled") ? "#B45309" : "#2563EB")] }),
+        body: JSON.stringify({ to: lineLink.line_user_id, messages: [flexMessage(flexTitles[target.eventType] || "แจ้งเตือนระบบแลกเวร", target.message, target.eventType.includes("approved") ? "#0F766E" : target.eventType.includes("rejected") || target.eventType.includes("cancelled") ? "#B45309" : "#2563EB", actionButtons)] }),
       });
       const responseText = await lineResponse.text();
       if (!lineResponse.ok) {
