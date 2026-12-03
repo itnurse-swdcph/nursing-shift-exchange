@@ -144,7 +144,7 @@ Deno.serve(async (req: Request) => {
     "ประเภท: " + typeText,
     "เงื่อนไข: " + replacementText,
     request.requester_note ? "หมายเหตุ: " + String(request.requester_note) : ""
-  ].filter(Boolean).join("\\n");
+  ].filter(Boolean).join("\n");
 
   if (action === "request_submitted") {
     let recipientUserId = request.recipient_user_id as string | null;
