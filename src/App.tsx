@@ -105,7 +105,7 @@ type MonthlyMemoHistory = {
   created_at: string
 }
 
-const APP_VERSION = '2026.11.27.2'
+const APP_VERSION = '2026.12.03.1'
 
 const navigation = [
   { label: 'ภาพรวม', icon: ClipboardList },
@@ -1023,7 +1023,7 @@ export default function App() {
           <div className="approval-track">
             {approvalLines.filter(approval => approval.decision !== 'skipped').map((approval, index) => (
               <div className="approval-line" key={`${approval.step_code}-${index}`}>
-                <span>{approval.step_code === 'refer_head' ? 'ขั้นหัวหน้าทีมการพยาบาลส่งต่อ' : approval.step_code === 'unit_head' ? 'ขั้นหัวหน้างาน' : approval.step_code === 'group_head' ? 'ขั้นหัวหน้ากลุ่มงาน' : 'ขั้นหัวหน้าพยาบาล'}</span>
+                <span>{approval.step_code === 'refer_head' ? 'ขั้นหัวหน้าทีมการพยาบาลส่งต่อ' : approval.step_code === 'unit_head' ? (approval.approver_org_role === 'หัวหน้ากลุ่มงาน' ? 'ขั้นหัวหน้ากลุ่มงาน' : 'ขั้นหัวหน้างาน') : approval.step_code === 'group_head' ? 'ขั้นหัวหน้ากลุ่มงาน' : 'ขั้นหัวหน้าพยาบาล'}</span>
                 <strong>{approval.approver_name}</strong>
                 <small>{approval.decision === 'approved' ? 'อนุมัติแล้ว' : approval.decision === 'rejected' ? 'ไม่อนุมัติ' : approval.decision === 'skipped' ? 'ข้ามขั้น' : 'รอดำเนินการ'}</small>
                 {approval.comment && <small>ความเห็น: {approval.comment}</small>}
