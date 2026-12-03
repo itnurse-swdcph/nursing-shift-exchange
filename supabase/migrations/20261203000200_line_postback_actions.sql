@@ -13,6 +13,8 @@ create table if not exists shift_exchange_private.line_action_tokens (
 );
 create index if not exists line_action_tokens_request_idx
   on shift_exchange_private.line_action_tokens(request_id, intended_user_id);
+alter table shift_exchange_private.line_action_tokens enable row level security;
+revoke all on table shift_exchange_private.line_action_tokens from public, anon, authenticated;
 
 -- Only the service-role webhook/notification function may mint opaque action tokens.
 create or replace function public.line_create_action_token(
