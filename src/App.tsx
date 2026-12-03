@@ -986,7 +986,7 @@ export default function App() {
               <td>{typeLabels[request.request_type] ?? request.request_type}</td>
               <td><span className="shift-period">{periodLabels[request.shift_period] ?? request.shift_period}</span></td>
               <td>{mode === 'mine' ? request.recipient_name : <>{request.requester_name}<small>{request.requester_unit_name}</small></>}</td>
-              <td><span className={`status-badge ${statusClass(request.status)}`}>{statusLabels[request.status] ?? request.status}</span></td>
+              <td><span className={`status-badge ${statusClass(request.status)}`}>{request.status === 'waiting_unit_head' && (request.approvals ?? []).find(item => item.step_code === 'unit_head')?.approver_org_role === 'หัวหน้ากลุ่มงาน' ? 'รอหัวหน้ากลุ่มงานอนุมัติ' : statusLabels[request.status] ?? request.status}</span></td>
               <td><button className="table-detail-button" type="button" onClick={event => { event.stopPropagation(); setSelectedRequest({ request, mode }) }}>ดูรายละเอียด</button></td>
             </tr>
           ))}</tbody>
