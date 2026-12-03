@@ -5,6 +5,12 @@
 do $migration$
 declare
   v_definition text;
+  v_unit_old text := $unit_old$
+    and (replace(trim(coalesce(h.org_role,'')),' ','')='หัวหน้างาน' or h.source_row in (2,6,21,148,165))
+$unit_old$;
+  v_unit_new text := $unit_new$
+    and replace(trim(coalesce(h.org_role,'')),' ','')='หัวหน้างาน'
+$unit_new$;
   v_old text := $old$
   -- General staff use only two approval stages: unit head and nursing head.
   -- Keep the group_head record skipped for legacy workflow compatibility.
@@ -60,6 +66,10 @@ begin
   v_definition := pg_get_functiondef(
     'shift_exchange_private.create_shift_change_request(integer,text,date,text,text,date,boolean,date,text,text)'::regprocedure
   );
+  if position(v_unit_old in v_definition)=0 then
+    raise exception 'Expected unit-head matching clause was not found; refusing to alter workflow';
+  end if;
+  v_definition := replace(v_definition,v_unit_old,v_unit_new);
   if position(v_old in v_definition)=0 then
     raise exception 'Expected approval-routing block was not found; refusing to alter workflow';
   end if;
