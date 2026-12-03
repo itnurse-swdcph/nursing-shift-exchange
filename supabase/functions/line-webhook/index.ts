@@ -50,6 +50,44 @@ Deno.serve(async (req: Request) => {
       continue;
     }
 
+    if (event.type === "postback") {
+      const data = new URLSearchParams(String(event.postback?.data || ""));
+      const actionToken = data.get("t") || "";
+      if (!actionToken) {
+        if (event.replyToken && accessToken) {
+          try { await reply(event.replyToken, "ไม่พบข้อมูลปุ่ม กรุณาเปิดระบบแลกเวรเพื่อตรวจสอบ", accessToken); } catch (error) { console.error("LINE postback reply failed", error); }
+        }
+        continue;
+      }
+      const tokenHash = await hashCode(actionToken);
+      const { data: actionResult, error: actionError } = await admin.rpc("line_consume_action", {
+        p_token_hash: tokenHash,
+        p_line_user_id: lineUserId,
+      });
+      let actionText = "ดำเนินการเรียบร้อยแล้ว ระบบบันทึกผลและปรับปรุงสถานะคำขอให้แล้ว";
+      if (actionError) {
+        const raw = String(actionError.message || "");
+        actionText = raw.includes("ถูกใช้งานไปแล้ว") ? "ปุ่มนี้ถูกใช้งานไปแล้ว กรุณาตรวจสอบสถานะในระบบ"
+          : raw.includes("หมดอายุ") ? "ปุ่มนี้หมดอายุแล้ว กรุณาเปิดระบบแลกเวรเพื่อตรวจสอบ"
+          : raw.includes("ไม่มีสิทธิ์") || raw.includes("ไม่ใช่ผู้") ? "บัญชี LINE นี้ไม่มีสิทธิ์ดำเนินการกับคำขอนี้"
+          : raw.includes("สถานะ") || raw.includes("ขั้นตอน") ? "คำขอมีการเปลี่ยนแปลงแล้ว กรุณาตรวจสอบสถานะล่าสุดในระบบ"
+          : "ไม่สามารถดำเนินการได้ กรุณาเปิดระบบแลกเวรเพื่อตรวจสอบ";
+        console.error("LINE action failed", raw);
+      } else if (actionResult?.action === "recipient_accept") {
+        actionText = "ตอบรับการแลกเวรเรียบร้อยแล้ว ระบบส่งคำขอเข้าสู่ขั้นตอนอนุมัติ";
+      } else if (actionResult?.action === "recipient_reject") {
+        actionText = "บันทึกการไม่ตอบรับคำขอเรียบร้อยแล้ว";
+      } else if (actionResult?.action === "approval_approve") {
+        actionText = "อนุมัติคำขอเรียบร้อยแล้ว ระบบดำเนินการตามลำดับผู้อนุมัติถัดไป";
+      } else if (actionResult?.action === "approval_reject") {
+        actionText = "บันทึกผลไม่อนุมัติคำขอเรียบร้อยแล้ว";
+      }
+      if (event.replyToken && accessToken) {
+        try { await reply(event.replyToken, actionText, accessToken); } catch (error) { console.error("LINE postback reply failed", error); }
+      }
+      continue;
+    }
+
     if (event.type !== "message" || event.message?.type !== "text") continue;
     const text = String(event.message.text || "").trim();
     const match = text.match(/^(?:LINK|เชื่อม)\s+(\d{8})$/i);
