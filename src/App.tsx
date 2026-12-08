@@ -105,7 +105,7 @@ type MonthlyMemoHistory = {
   created_at: string
 }
 
-const APP_VERSION = '2026.12.03.1'
+const APP_VERSION = '2026.12.08.1'
 
 const navigation = [
   { label: 'ภาพรวม', icon: ClipboardList },
@@ -1178,9 +1178,9 @@ export default function App() {
                     <span>รหัสเชื่อมบัญชี (ใช้ได้ 10 นาที)</span>
                     <strong>{lineCode}</strong>
                     <button type="button" className="secondary-button" onClick={() => {
-                      void navigator.clipboard.writeText(lineCode).then(() => setLineCopied(true)).catch(() => setLineConnectError('ไม่สามารถคัดลอกรหัสได้ กรุณาคัดลอกตัวเลขด้วยตนเอง'))
-                    }}>{lineCopied ? 'คัดลอกแล้ว' : 'คัดลอกรหัส'}</button>
-                    <p>เปิดแชต LINE OA แล้วส่งข้อความ <b>LINK {lineCode}</b> จากนั้นกลับมาหน้านี้ ระบบจะตรวจสอบและปลดล็อกให้อัตโนมัติ</p>
+                      void navigator.clipboard.writeText(`LINK ${lineCode}`).then(() => setLineCopied(true)).catch(() => setLineConnectError('ไม่สามารถคัดลอกข้อความได้ กรุณาคัดลอกข้อความ LINK และรหัสด้วยตนเอง'))
+                    }}>{lineCopied ? 'คัดลอกข้อความแล้ว' : 'คัดลอกข้อความสำหรับ LINE'}</button>
+                    <p>กดคัดลอกข้อความ แล้วเปิดแชต LINE OA วางและส่งข้อความ <b>LINK {lineCode}</b> จากนั้นกลับมาหน้านี้ ระบบจะตรวจสอบและปลดล็อกให้อัตโนมัติ</p>
                     <a href="https://lin.ee/8pf6yNT" target="_blank" rel="noreferrer">เปิด LINE OA เพื่อส่งรหัส</a>
                     {lineCodeExpiresAt && <small>หมดอายุ {new Date(lineCodeExpiresAt).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })}</small>}
                   </div>
@@ -1567,7 +1567,9 @@ export default function App() {
                 <button type="button" className="primary-button" onClick={() => void sendLineTestNotification()} disabled={lineTestBusy || lineStatusLoading}>{lineTestBusy ? 'กำลังส่ง…' : <><MessageCircle size={15}/> ส่งข้อความทดสอบ LINE</>}</button>
               </div> : <div className="account-line-actions">
                 <a className="secondary-button" href="https://lin.ee/8pf6yNT" target="_blank" rel="noreferrer">เพิ่มเพื่อน LINE OA</a>
-                {!lineCode ? <button type="button" className="primary-button" onClick={() => void startLineConnect()} disabled={lineConnectBusy || lineStatusLoading}>{lineConnectBusy ? 'กำลังสร้างรหัส…' : 'สร้างรหัสเชื่อมต่อ LINE'}</button> : <div className="account-line-code"><strong>{lineCode}</strong><span>ส่งข้อความ LINK {lineCode} ไปยัง LINE OA ภายใน 10 นาที</span><a href="https://lin.ee/8pf6yNT" target="_blank" rel="noreferrer">เปิด LINE OA</a></div>}
+                {!lineCode ? <button type="button" className="primary-button" onClick={() => void startLineConnect()} disabled={lineConnectBusy || lineStatusLoading}>{lineConnectBusy ? 'กำลังสร้างรหัส…' : 'สร้างรหัสเชื่อมต่อ LINE'}</button> : <div className="account-line-code"><strong>LINK {lineCode}</strong><button type="button" className="secondary-button" onClick={() => {
+                  void navigator.clipboard.writeText(`LINK ${lineCode}`).then(() => setLineCopied(true)).catch(() => setLineConnectError('ไม่สามารถคัดลอกข้อความได้ กรุณาคัดลอกข้อความด้วยตนเอง'))
+                }}>{lineCopied ? 'คัดลอกแล้ว' : 'คัดลอกข้อความ'}</button><span>คัดลอกข้อความนี้แล้วส่งในแชต LINE OA ภายใน 10 นาที</span><a href="https://lin.ee/8pf6yNT" target="_blank" rel="noreferrer">เปิด LINE OA</a></div>}
               </div>}
               {lineTestResult && <p className={lineTestResult.includes('สำเร็จ') ? 'account-line-feedback success' : 'account-line-feedback error'}>{lineTestResult}</p>}
               {lineConnectError && <p className="account-line-feedback error">{lineConnectError}</p>}
