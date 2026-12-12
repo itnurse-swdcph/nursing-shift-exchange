@@ -107,7 +107,7 @@ type MonthlyMemoHistory = {
   created_at: string
 }
 
-const APP_VERSION = '2026.12.12.2'
+const APP_VERSION = '2026.12.12.3'
 
 const navigation = [
   { label: 'ภาพรวม', icon: ClipboardList },
@@ -1477,12 +1477,11 @@ export default function App() {
                   </div>
                 </div>
                 <div className="report-document-fields">
-                  <label>เลขที่หนังสือบันทึกข้อความ<input value={memoDocumentNumber} onChange={event => setMemoDocumentNumber(event.target.value)} placeholder="สน 0033.305....../...." /></label>
+                  <label>เลขที่หนังสือบันทึกข้อความ<input value={memoDocumentNumber} onChange={event => setMemoDocumentNumber(event.target.value)} placeholder="สน 0033.305....../...." /><a href="https://itnurse-swdcph.github.io/e-office/" target="_blank" rel="noreferrer">ขอเลขหนังสือผ่านระบบ E-office</a></label>
                   <label>วันที่บันทึกข้อความ<input type="date" value={memoDocumentDate} onChange={event => setMemoDocumentDate(event.target.value)} /></label>
-                  <label>เลขที่หนังสือ/คำสั่งประจำเดือน <span className="optional">(กรอกเมื่อได้รับเลขที่แล้ว)</span><input value={orderDocumentNumber} onChange={event => setOrderDocumentNumber(event.target.value)} placeholder="เช่น 123/2569" /></label>
-                  <label>วันที่หนังสือ/คำสั่ง <span className="optional">(ไม่บังคับจนกว่าจะได้รับเลขที่)</span><input type="date" value={orderDocumentDate} onChange={event => setOrderDocumentDate(event.target.value)} /></label>
-                  <a href="https://itnurse-swdcph.github.io/e-office/" target="_blank" rel="noreferrer">ขอเลขที่หนังสือผ่านระบบ E-Office</a>
-                  {!memoNumberHasSequence || !memoDocumentDate ? <p>กรุณากรอกเลขที่และวันที่ของบันทึกข้อความก่อนพิมพ์ หรือขอเลขที่ผ่าน E-Office</p> : !orderReferenceIsComplete ? <p>หากกรอกเลขที่หนังสือ/คำสั่งประจำเดือน ต้องกรอกวันที่ด้วย</p> : null}
+                  <label>เลขที่คำสั่งตารางเวรประจำเดือน <span className="optional">(กรอกเมื่อได้รับเลขที่คำสั่งแล้ว)</span><input value={orderDocumentNumber} onChange={event => setOrderDocumentNumber(event.target.value)} placeholder="เช่น 123/2569" /></label>
+                  <label>วันที่คำสั่งตารางเวร <span className="optional">(ไม่บังคับจนกว่าจะได้รับเลขที่คำสั่ง)</span><input type="date" value={orderDocumentDate} onChange={event => setOrderDocumentDate(event.target.value)} /></label>
+                  {!memoNumberHasSequence || !memoDocumentDate ? <p>กรุณากรอกเลขที่และวันที่ของบันทึกข้อความก่อนพิมพ์ หรือขอเลขที่ผ่านระบบ E-office</p> : !orderReferenceIsComplete ? <p>หากกรอกเลขที่คำสั่งตารางเวร ต้องกรอกวันที่คำสั่งด้วย</p> : null}
                 </div>
                 <div className="memo-history-panel">
                   <div className="memo-history-heading"><strong>ประวัติเอกสารที่บันทึกไว้</strong><span>เลือกพิมพ์ซ้ำได้โดยใช้เลขที่เดิม</span></div>
