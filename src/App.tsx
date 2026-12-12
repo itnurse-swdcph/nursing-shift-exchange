@@ -107,7 +107,7 @@ type MonthlyMemoHistory = {
   created_at: string
 }
 
-const APP_VERSION = '2026.12.12.1'
+const APP_VERSION = '2026.12.12.2'
 
 const navigation = [
   { label: 'ภาพรวม', icon: ClipboardList },
@@ -339,6 +339,7 @@ export default function App() {
   const filteredMine = useMemo(() => filterByDate(myRequests, mineFrom, mineTo), [myRequests, mineFrom, mineTo])
   const filteredReceived = useMemo(() => filterByDate(receivedRequests, receivedFrom, receivedTo), [receivedRequests, receivedFrom, receivedTo])
   const filteredApprovals = useMemo(() => filterByDate(pendingApprovals, approvalFrom, approvalTo), [pendingApprovals, approvalFrom, approvalTo])
+  useEffect(() => { setSelectedApprovalIds(current => current.filter(id => pendingApprovals.some(request => request.id === id))) }, [pendingApprovals])
   const monthlyApprovedRequests = useMemo(() => myRequests
     .filter(request => request.status === 'approved'
       && (request.approvals ?? []).some(approval => approval.step_code === 'unit_head' || approval.step_code === 'refer_head')
