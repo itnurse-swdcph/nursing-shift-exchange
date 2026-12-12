@@ -1083,3 +1083,12 @@ h1 { color: #102f4d; font-size: 27px; }
 .account-line-feedback.success { color:#168044; }
 .account-line-feedback.error { color:#b42318; }
 @media (max-width:600px) { .account-line-heading { align-items:flex-start; flex-direction:column; } .account-line-actions { align-items:stretch; flex-direction:column; } .account-line-actions > * { width:100%; } }
+
+/* Batch approval controls */
+.approval-bulk-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:12px; margin:16px 0; padding:12px 14px; border:1px solid #dce7ed; border-radius:12px; background:#f8fbfd; }
+.approval-bulk-toolbar label { display:inline-flex; align-items:center; gap:8px; margin:0; font-weight:700; color:#334155; }
+.approval-bulk-toolbar input[type="checkbox"], .request-table input[type="checkbox"] { width:17px; height:17px; accent-color:#0f766e; cursor:pointer; }
+.approval-bulk-toolbar > span { color:#64748b; font-size:13px; margin-right:auto; }
+.approval-bulk-toolbar button { display:inline-flex; align-items:center; justify-content:center; gap:7px; }
+.request-table td:first-child input[type="checkbox"] { vertical-align:middle; }
+@media (max-width:640px) { .approval-bulk-toolbar { align-items:stretch; flex-direction:column; } .approval-bulk-toolbar > span { margin-right:0; } .approval-bulk-toolbar button { width:100%; } }
