@@ -1076,7 +1076,7 @@ export default function App() {
           )}
           {mode === 'approval' && (
             <>
-              <button className="small-primary" disabled={actionBusy === request.id} onClick={() => runAction(request.id, 'decide_shift_change_approval', { p_request_id: request.id, p_decision: 'approved' })} type="button"><CheckCircle2 size={15} /> อนุมัติ</button>
+              <button className="small-primary" disabled={actionBusy === request.id || bulkApprovalBusy} onClick={() => runAction(request.id, 'decide_shift_change_approval', { p_request_id: request.id, p_decision: 'approved' })} type="button"><CheckCircle2 size={15} /> อนุมัติ</button>
               <button className="small-danger" disabled={actionBusy === request.id} onClick={() => runAction(request.id, 'decide_shift_change_approval', { p_request_id: request.id, p_decision: 'rejected' })} type="button"><XCircle size={15} /> ไม่อนุมัติ</button>
             </>
           )}
