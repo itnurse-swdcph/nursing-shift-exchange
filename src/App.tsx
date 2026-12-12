@@ -243,6 +243,8 @@ export default function App() {
   const [myRequests, setMyRequests] = useState<ShiftRequest[]>([])
   const [receivedRequests, setReceivedRequests] = useState<ShiftRequest[]>([])
   const [pendingApprovals, setPendingApprovals] = useState<ShiftRequest[]>([])
+  const [selectedApprovalIds, setSelectedApprovalIds] = useState<string[]>([])
+  const [bulkApprovalBusy, setBulkApprovalBusy] = useState(false)
   const [historyRequests, setHistoryRequests] = useState<ShiftRequest[]>([])
   const [scheduleMonth, setScheduleMonth] = useState(() => { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}` })
   const [scheduleEntries, setScheduleEntries] = useState<ShiftScheduleEntry[]>([])
@@ -971,6 +973,26 @@ export default function App() {
     setImpersonationBusy(false)
   }
 
+  async function approveSelectedRequests() {
+    if (!supabase || bulkApprovalBusy) return
+    const requestIds = filteredApprovals.filter(request => selectedApprovalIds.includes(request.id)).map(request => request.id)
+    if (!requestIds.length) return
+    if (!window.confirm(`ยืนยันอนุมัติคำขอที่เลือก ${requestIds.length} รายการหรือไม่?`)) return
+    setBulkApprovalBusy(true)
+    setWorkspaceError('')
+    const { error } = await supabase.rpc('approve_shift_change_requests', { p_request_ids: requestIds })
+    if (error) {
+      setWorkspaceError(error.message)
+    } else {
+      await Promise.all(requestIds.map(requestId => supabase.functions.invoke('shift-exchange-line-notify', {
+        body: { action: 'workflow_updated', request_id: requestId },
+      }).then(({ error: notifyError }) => { if (notifyError) console.warn('LINE workflow notification failed', notifyError) })))
+      setSelectedApprovalIds([])
+      await refreshWorkspace()
+    }
+    setBulkApprovalBusy(false)
+  }
+
   async function runAction(key: string, rpcName: string, params: Record<string, unknown>) {
     if (!supabase) return
     setActionBusy(key)
@@ -990,9 +1012,10 @@ export default function App() {
     return (
       <div className="request-table-wrap">
         <table className="request-table">
-          <thead><tr><th>วันที่ปฏิบัติงาน</th><th>ประเภทเวร</th><th>ช่วงเวร</th><th>{mode === 'mine' ? 'ผู้รับเปลี่ยนเวร' : 'ผู้ขอเปลี่ยนเวร'}</th><th>สถานะ</th><th>รายละเอียด</th></tr></thead>
+          <thead><tr>{mode === 'approval' && <th>เลือก</th>}<th>วันที่ปฏิบัติงาน</th><th>ประเภทเวร</th><th>ช่วงเวร</th><th>{mode === 'mine' ? 'ผู้รับเปลี่ยนเวร' : 'ผู้ขอเปลี่ยนเวร'}</th><th>สถานะ</th><th>รายละเอียด</th></tr></thead>
           <tbody>{items.map(request => (
             <tr key={request.id} onClick={() => setSelectedRequest({ request, mode })} tabIndex={0} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelectedRequest({ request, mode }) } }}>
+              {mode === 'approval' && <td><input type="checkbox" aria-label={`เลือกรายการของ ${request.requester_name} วันที่ ${thaiDate(request.shift_date)}`} checked={selectedApprovalIds.includes(request.id)} onClick={event => event.stopPropagation()} onChange={event => setSelectedApprovalIds(current => event.target.checked ? [...current, request.id] : current.filter(id => id !== request.id))} /></td>}
               <td><strong>{thaiDate(request.shift_date)}</strong></td>
               <td>{typeLabels[request.request_type] ?? request.request_type}</td>
               <td><span className="shift-period">{periodLabels[request.shift_period] ?? request.shift_period}</span></td>
@@ -1355,7 +1378,7 @@ export default function App() {
 
             {activePage === 'รายการที่มอบหมายให้ฉัน' && <section className="content-panel"><div className="panel-heading"><div><span className="section-kicker">ASSIGNED TO ME</span><h3>รายการที่มอบหมายให้ฉัน</h3></div><span className="muted">{filteredReceived.length} / {receivedRequests.length} รายการ · ค้างรับ {pendingReceivedCount}</span></div><div className="date-filter"><label>ตั้งแต่วันที่<input type="date" value={receivedFrom} onKeyDown={event => event.preventDefault()} onPaste={event => event.preventDefault()} onChange={event => setReceivedFrom(event.target.value)} /></label><label>ถึงวันที่<input type="date" value={receivedTo} onKeyDown={event => event.preventDefault()} onPaste={event => event.preventDefault()} onChange={event => setReceivedTo(event.target.value)} /></label><button type="button" onClick={() => { setReceivedFrom(''); setReceivedTo('') }}>ล้างตัวกรอง</button></div>{filteredReceived.length ? requestTable(filteredReceived, 'received') : <div className="empty-state">ไม่พบรายการในช่วงวันที่ที่เลือก</div>}</section>}
 
-            {activePage === 'อนุมัติคำขอ' && (isCentralAdmin || isReferApprovalUser || ['หัวหน้างาน', 'หัวหน้ากลุ่มงาน', 'หัวหน้าพยาบาล', 'รักษาการหัวหน้าพยาบาล'].includes(staff.find(person => person.staff_directory_id === profile?.staff_directory_id)?.org_role ?? '')) ? <section className="content-panel"><div className="panel-heading"><div><span className="section-kicker">APPROVAL QUEUE</span><h3>รายการรออนุมัติ</h3><p>แสดงเฉพาะคำขอที่อยู่ในขั้นตอนและขอบเขตการอนุมัติของคุณ</p></div><span className="muted">{pendingApprovals.length} รายการ</span></div><div className="date-filter"><label>ตั้งแต่วันที่<input type="date" value={approvalFrom} onKeyDown={event => event.preventDefault()} onPaste={event => event.preventDefault()} onChange={event => setApprovalFrom(event.target.value)} /></label><label>ถึงวันที่<input type="date" value={approvalTo} onKeyDown={event => event.preventDefault()} onPaste={event => event.preventDefault()} onChange={event => setApprovalTo(event.target.value)} /></label><button type="button" onClick={() => { setApprovalFrom(''); setApprovalTo('') }}>ล้างตัวกรอง</button></div>{filteredApprovals.length ? requestTable(filteredApprovals, 'approval') : <div className="empty-state">ไม่พบรายการรออนุมัติในช่วงวันที่ที่เลือก</div>}</section> : activePage === 'อนุมัติคำขอ' ? <section className="content-panel approval-restricted"><div className="restricted-icon"><ShieldCheck size={28}/></div><h3>เมนูนี้สำหรับผู้มีสิทธิ์อนุมัติคำขอเท่านั้น</h3><p>บัญชีผู้ใช้งานทั่วไปไม่สามารถเข้าถึงรายการอนุมัติได้</p></section> : null}
+            {activePage === 'อนุมัติคำขอ' && (isCentralAdmin || isReferApprovalUser || ['หัวหน้างาน', 'หัวหน้ากลุ่มงาน', 'หัวหน้าพยาบาล', 'รักษาการหัวหน้าพยาบาล'].includes(staff.find(person => person.staff_directory_id === profile?.staff_directory_id)?.org_role ?? '')) ? <section className="content-panel"><div className="panel-heading"><div><span className="section-kicker">APPROVAL QUEUE</span><h3>รายการรออนุมัติ</h3><p>แสดงเฉพาะคำขอที่อยู่ในขั้นตอนและขอบเขตการอนุมัติของคุณ</p></div><span className="muted">{pendingApprovals.length} รายการ</span></div><div className="date-filter"><label>ตั้งแต่วันที่<input type="date" value={approvalFrom} onKeyDown={event => event.preventDefault()} onPaste={event => event.preventDefault()} onChange={event => { setApprovalFrom(event.target.value); setSelectedApprovalIds([]) }} /></label><label>ถึงวันที่<input type="date" value={approvalTo} onKeyDown={event => event.preventDefault()} onPaste={event => event.preventDefault()} onChange={event => { setApprovalTo(event.target.value); setSelectedApprovalIds([]) }} /></label><button type="button" onClick={() => { setApprovalFrom(''); setApprovalTo(''); setSelectedApprovalIds([]) }}>ล้างตัวกรอง</button></div>{filteredApprovals.length > 0 && <div className="approval-bulk-toolbar"><label><input type="checkbox" checked={filteredApprovals.length > 0 && filteredApprovals.every(request => selectedApprovalIds.includes(request.id))} onChange={event => setSelectedApprovalIds(event.target.checked ? filteredApprovals.map(request => request.id) : [])} /> เลือกทั้งหมดในรายการที่แสดง</label><span>เลือกแล้ว {filteredApprovals.filter(request => selectedApprovalIds.includes(request.id)).length} / {filteredApprovals.length} รายการ</span><button className="primary-button" type="button" disabled={bulkApprovalBusy || !filteredApprovals.some(request => selectedApprovalIds.includes(request.id))} onClick={approveSelectedRequests}>{bulkApprovalBusy ? 'กำลังอนุมัติ…' : <><CheckCircle2 size={15}/> อนุมัติรายการที่เลือก</>}</button><button className="secondary-button" type="button" disabled={bulkApprovalBusy || selectedApprovalIds.length === 0} onClick={() => setSelectedApprovalIds([])}>ยกเลิกการเลือก</button></div>}{filteredApprovals.length ? requestTable(filteredApprovals, 'approval') : <div className="empty-state">ไม่พบรายการรออนุมัติในช่วงวันที่ที่เลือก</div>}</section> : activePage === 'อนุมัติคำขอ' ? <section className="content-panel approval-restricted"><div className="restricted-icon"><ShieldCheck size={28}/></div><h3>เมนูนี้สำหรับผู้มีสิทธิ์อนุมัติคำขอเท่านั้น</h3><p>บัญชีผู้ใช้งานทั่วไปไม่สามารถเข้าถึงรายการอนุมัติได้</p></section> : null}
 
             {activePage === 'สืบค้นประวัติการแลกเวร' && canBrowseHistory && (
               <section className="content-panel history-search-screen">
