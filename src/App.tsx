@@ -101,11 +101,13 @@ type MonthlyMemoHistory = {
   report_month: string
   document_number: string
   document_date: string
+  order_document_number?: string | null
+  order_document_date?: string | null
   snapshot: MonthlyMemoSnapshot
   created_at: string
 }
 
-const APP_VERSION = '2026.12.08.1'
+const APP_VERSION = '2026.12.12.1'
 
 const navigation = [
   { label: 'ภาพรวม', icon: ClipboardList },
@@ -273,6 +275,8 @@ export default function App() {
   const [reportMonth, setReportMonth] = useState(() => { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}` })
   const [memoDocumentNumber, setMemoDocumentNumber] = useState('')
   const [memoDocumentDate, setMemoDocumentDate] = useState('')
+  const [orderDocumentNumber, setOrderDocumentNumber] = useState('')
+  const [orderDocumentDate, setOrderDocumentDate] = useState('')
   const [memoHistory, setMemoHistory] = useState<MonthlyMemoHistory[]>([])
   const [memoHistoryError, setMemoHistoryError] = useState('')
   const [memoSaveBusy, setMemoSaveBusy] = useState(false)
@@ -357,15 +361,12 @@ export default function App() {
   useEffect(() => {
     if (!memoDocumentNumber.trim() && reportPrefixData?.prefix) setMemoDocumentNumber(reportPrefixData.prefix)
   }, [reportPrefixData?.prefix, memoDocumentNumber])
-  const reportOrderReferences = [...new Map(monthlyApprovedRequests
-    .filter(request => request.document?.document_number)
-    .map(request => [request.document!.document_number, request.document!.document_date] as const)).entries()]
-    .map(([number, date]) => `ที่ ${toThaiDigits(number)} ลงวันที่ ${thaiDateFull(date)}`)
-  const reportOrderText = reportOrderReferences.length
-    ? reportOrderReferences.join(' และ ')
+  const reportOrderText = orderDocumentNumber.trim() && orderDocumentDate
+    ? `ที่ ${toThaiDigits(orderDocumentNumber.trim())} ลงวันที่ ${thaiDateFull(orderDocumentDate)}`
     : 'ตามที่ได้รับมอบหมาย'
   const memoNumberHasSequence = /\/\s*\d+\s*$/u.test(memoDocumentNumber.trim())
-  const canPrintMemo = Boolean(memoNumberHasSequence && memoDocumentDate)
+  const orderReferenceIsComplete = (!orderDocumentNumber.trim() && !orderDocumentDate) || Boolean(orderDocumentNumber.trim() && orderDocumentDate)
+  const canPrintMemo = Boolean(memoNumberHasSequence && memoDocumentDate && orderReferenceIsComplete)
   const printRequests = memoSnapshotOverride?.requests ?? monthlyApprovedRequests
   const printProfileName = memoSnapshotOverride?.profileName ?? profile?.full_name ?? '................................................'
   const printReportStaff = memoSnapshotOverride?.reportStaff ?? reportStaff
@@ -619,10 +620,17 @@ export default function App() {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
+  useEffect(() => {
+    const monthRecord = memoHistory.find(item => item.report_month.slice(0, 7) === reportMonth)
+    setOrderDocumentNumber(monthRecord?.order_document_number ?? '')
+    setOrderDocumentDate(monthRecord?.order_document_date ?? '')
+    setMemoSnapshotOverride(null)
+  }, [reportMonth, memoHistory])
+
   async function loadMemoHistory(userId: string) {
     if (!supabase) return
     const { data, error } = await supabase.from('shift_exchange_monthly_memos')
-      .select('id,report_month,document_number,document_date,snapshot,created_at')
+      .select('id,report_month,document_number,document_date,order_document_number,order_document_date,snapshot,created_at')
       .eq('owner_user_id', userId)
       .order('created_at', { ascending: false })
       .limit(50)
@@ -660,8 +668,10 @@ export default function App() {
       report_month: `${reportMonth}-01`,
       document_number: memoDocumentNumber.trim(),
       document_date: memoDocumentDate,
+      order_document_number: orderDocumentNumber.trim() || null,
+      order_document_date: orderDocumentDate || null,
       snapshot,
-    }).select('id,report_month,document_number,document_date,snapshot,created_at').single()
+    }).select('id,report_month,document_number,document_date,order_document_number,order_document_date,snapshot,created_at').single()
     if (error || !data) {
       setMemoHistoryError(error?.message ?? 'ไม่สามารถบันทึกประวัติเอกสารได้')
       setMemoSaveBusy(false)
@@ -677,6 +687,8 @@ export default function App() {
     setReportMonth(item.report_month.slice(0, 7))
     setMemoDocumentNumber(item.document_number)
     setMemoDocumentDate(item.document_date)
+    setOrderDocumentNumber(item.order_document_number ?? '')
+    setOrderDocumentDate(item.order_document_date ?? '')
     setMemoSnapshotOverride(item.snapshot)
     window.setTimeout(() => window.print(), 180)
   }
@@ -905,8 +917,8 @@ export default function App() {
       setFormError('กรุณาค้นหาและเลือกรายชื่อผู้รับเปลี่ยนเวรจากรายการที่แสดง')
       return
     }
-    if (!form.shift_date || (form.request_type !== 'refer' && (!form.document_number.trim() || !form.document_date)) || (form.replacement_required && !form.replacement_date)) {
-      setFormError('กรุณากรอกข้อมูลทุกช่องให้ครบถ้วน')
+    if (!form.shift_date || (form.request_type !== 'refer' && Boolean(form.document_number.trim()) !== Boolean(form.document_date)) || (form.replacement_required && !form.replacement_date)) {
+      setFormError('กรุณากรอกวันที่ปฏิบัติงานและข้อมูลที่จำเป็นให้ครบ หากระบุเลขที่หนังสือ/คำสั่งต้องระบุวันที่ด้วย')
       return
     }
     setFormBusy(true)
@@ -1315,11 +1327,11 @@ export default function App() {
                     <label>วันที่ปฏิบัติงาน<input type="date" value={form.shift_date} onKeyDown={event => event.preventDefault()} onPaste={event => event.preventDefault()} onChange={event => setForm({ ...form, shift_date: event.target.value })} required /></label>
                     <label>ช่วงเวร<select value={form.shift_period} onChange={event => setForm({ ...form, shift_period: event.target.value })}><option value="morning">เช้า</option><option value="afternoon">บ่าย</option><option value="night">ดึก</option></select></label>
                     {form.request_type !== 'refer' && <>
-                      <label>เลขที่หนังสือ/คำสั่ง<input list="recent-document-numbers" value={form.document_number} onChange={event => {
+                      <label>เลขที่หนังสือ/คำสั่ง <span className="optional">(ไม่บังคับ)</span><input list="recent-document-numbers" value={form.document_number} onChange={event => {
                         const match = recentDocuments.find(([number]) => number === event.target.value)
                         setForm({ ...form, document_number: event.target.value, document_date: match?.[1] ?? '' })
-                      }} placeholder="เช่น 123/2569" required /><datalist id="recent-document-numbers">{recentDocuments.map(([number]) => <option key={number} value={number} />)}</datalist></label>
-                      <label>วันที่หนังสือ/คำสั่ง<input type="date" value={form.document_date} onKeyDown={event => event.preventDefault()} onPaste={event => event.preventDefault()} onChange={event => setForm({ ...form, document_date: event.target.value })} required /></label>
+                      }} placeholder="กรอกภายหลังได้ เช่น 123/2569" /><datalist id="recent-document-numbers">{recentDocuments.map(([number]) => <option key={number} value={number} />)}</datalist></label>
+                      <label>วันที่หนังสือ/คำสั่ง <span className="optional">(ไม่บังคับ)</span><input type="date" value={form.document_date} onKeyDown={event => event.preventDefault()} onPaste={event => event.preventDefault()} onChange={event => setForm({ ...form, document_date: event.target.value })} /></label>
                     </>}
                   </div>
                   <div className="form-section">
@@ -1443,8 +1455,10 @@ export default function App() {
                 <div className="report-document-fields">
                   <label>เลขที่หนังสือบันทึกข้อความ<input value={memoDocumentNumber} onChange={event => setMemoDocumentNumber(event.target.value)} placeholder="สน 0033.305....../...." /></label>
                   <label>วันที่บันทึกข้อความ<input type="date" value={memoDocumentDate} onChange={event => setMemoDocumentDate(event.target.value)} /></label>
+                  <label>เลขที่หนังสือ/คำสั่งประจำเดือน <span className="optional">(กรอกเมื่อได้รับเลขที่แล้ว)</span><input value={orderDocumentNumber} onChange={event => setOrderDocumentNumber(event.target.value)} placeholder="เช่น 123/2569" /></label>
+                  <label>วันที่หนังสือ/คำสั่ง <span className="optional">(ไม่บังคับจนกว่าจะได้รับเลขที่)</span><input type="date" value={orderDocumentDate} onChange={event => setOrderDocumentDate(event.target.value)} /></label>
                   <a href="https://itnurse-swdcph.github.io/e-office/" target="_blank" rel="noreferrer">ขอเลขที่หนังสือผ่านระบบ E-Office</a>
-                  {!canPrintMemo && <p>กรุณากรอกเลขที่หนังสือให้ครบ (เลขหลังเครื่องหมาย /) และวันที่ก่อนพิมพ์ หรือขอเลขที่หนังสือผ่าน E-Office</p>}
+                  {!memoNumberHasSequence || !memoDocumentDate ? <p>กรุณากรอกเลขที่และวันที่ของบันทึกข้อความก่อนพิมพ์ หรือขอเลขที่ผ่าน E-Office</p> : !orderReferenceIsComplete ? <p>หากกรอกเลขที่หนังสือ/คำสั่งประจำเดือน ต้องกรอกวันที่ด้วย</p> : null}
                 </div>
                 <div className="memo-history-panel">
                   <div className="memo-history-heading"><strong>ประวัติเอกสารที่บันทึกไว้</strong><span>เลือกพิมพ์ซ้ำได้โดยใช้เลขที่เดิม</span></div>
