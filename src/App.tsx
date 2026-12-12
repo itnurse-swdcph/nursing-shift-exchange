@@ -624,7 +624,6 @@ export default function App() {
     const monthRecord = memoHistory.find(item => item.report_month.slice(0, 7) === reportMonth)
     setOrderDocumentNumber(monthRecord?.order_document_number ?? '')
     setOrderDocumentDate(monthRecord?.order_document_date ?? '')
-    setMemoSnapshotOverride(null)
   }, [reportMonth, memoHistory])
 
   async function loadMemoHistory(userId: string) {
