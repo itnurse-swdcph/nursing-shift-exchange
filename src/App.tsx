@@ -976,16 +976,17 @@ export default function App() {
 
   async function approveSelectedRequests() {
     if (!supabase || bulkApprovalBusy) return
+    const client = supabase
     const requestIds = filteredApprovals.filter(request => selectedApprovalIds.includes(request.id)).map(request => request.id)
     if (!requestIds.length) return
     if (!window.confirm(`ยืนยันอนุมัติคำขอที่เลือก ${requestIds.length} รายการหรือไม่?`)) return
     setBulkApprovalBusy(true)
     setWorkspaceError('')
-    const { error } = await supabase.rpc('approve_shift_change_requests', { p_request_ids: requestIds })
+    const { error } = await client.rpc('approve_shift_change_requests', { p_request_ids: requestIds })
     if (error) {
       setWorkspaceError(error.message)
     } else {
-      await Promise.all(requestIds.map(requestId => supabase.functions.invoke('shift-exchange-line-notify', {
+      await Promise.all(requestIds.map(requestId => client.functions.invoke('shift-exchange-line-notify', {
         body: { action: 'workflow_updated', request_id: requestId },
       }).then(({ error: notifyError }) => { if (notifyError) console.warn('LINE workflow notification failed', notifyError) })))
       setSelectedApprovalIds([])
