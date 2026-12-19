@@ -32,7 +32,7 @@ Deno.serve(async (req: Request) => {
     const username = String(body.username || "").trim();
     const currentPassword = String(body.current_password || "");
     const newPassword = body.password == null ? "" : String(body.password);
-    if (!usernamePattern.test(username)) return json(400, { error: "ชื่อผู้ใช้ต้องยาว 3–30 ตัว และใช้ a-z, 0-9, จุด, ขีดกลาง หรือขีดล่าง" });
+    if (!usernamePattern.test(username)) return json(400, { error: "ชื่อผู้ใช้ต้องยาว 3–30 ตัว และใช้ตัวอักษรอังกฤษทั้งพิมพ์ใหญ่/เล็ก, 0-9, จุด, ขีดกลาง หรือขีดล่าง" });
     if (!currentPassword || currentPassword.length > 72) return json(400, { error: "กรุณากรอกรหัสผ่านปัจจุบันเพื่อยืนยันตัวตน" });
     if (newPassword && (newPassword.length < 8 || newPassword.length > 72)) return json(400, { error: "รหัสผ่านใหม่ต้องมี 8–72 ตัวอักษร" });
 
@@ -131,7 +131,7 @@ Deno.serve(async (req: Request) => {
     const username = String(body.username || "").trim();
     const password = String(body.password || "");
     if (!Number.isInteger(staffId) || staffId < 1) return json(400, { error: "กรุณาเลือกบุคลากรจากทะเบียน" });
-    if (!usernamePattern.test(username)) return json(400, { error: "ชื่อผู้ใช้ต้องยาว 3–30 ตัว และใช้ a-z, 0-9, จุด, ขีดกลาง หรือขีดล่าง" });
+    if (!usernamePattern.test(username)) return json(400, { error: "ชื่อผู้ใช้ต้องยาว 3–30 ตัว และใช้ตัวอักษรอังกฤษทั้งพิมพ์ใหญ่/เล็ก, 0-9, จุด, ขีดกลาง หรือขีดล่าง" });
     if (password.length < 6 || password.length > 72) return json(400, { error: "รหัสผ่านต้องมี 6–72 ตัวอักษร" });
 
     const { data: staff, error: staffError } = await admin.from("staff_directory")
@@ -242,11 +242,11 @@ Deno.serve(async (req: Request) => {
 
   if (action === "update") {
     const staffId = Number(body.staff_id);
-    const username = String(body.username || "").trim().toLowerCase();
+    const username = String(body.username || "").trim();
     const displayName = String(body.display_name || "").trim();
     const password = body.password == null ? "" : String(body.password);
     if (!Number.isInteger(staffId) || staffId < 1) return json(400, { error: "ไม่พบรหัสบุคลากรที่ต้องการแก้ไข" });
-    if (!usernamePattern.test(username)) return json(400, { error: "ชื่อผู้ใช้ต้องยาว 3–30 ตัว และใช้ a-z, 0-9, จุด, ขีดกลาง หรือขีดล่าง" });
+    if (!usernamePattern.test(username)) return json(400, { error: "ชื่อผู้ใช้ต้องยาว 3–30 ตัว และใช้ตัวอักษรอังกฤษทั้งพิมพ์ใหญ่/เล็ก, 0-9, จุด, ขีดกลาง หรือขีดล่าง" });
     if (!displayName || displayName.length > 150) return json(400, { error: "กรุณาระบุชื่อแสดงในระบบไม่เกิน 150 ตัวอักษร" });
     if (password && (password.length < 6 || password.length > 72)) return json(400, { error: "รหัสผ่านใหม่ต้องมี 6–72 ตัวอักษร" });
 
