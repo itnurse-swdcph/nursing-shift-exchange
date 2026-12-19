@@ -444,7 +444,7 @@ export default function App() {
     setNewUserBusy(true)
     setManagedUsersError('')
     const { data, error } = await supabase.functions.invoke('shift-exchange-admin-users', {
-      body: { action: 'create', staff_id: Number(newUserStaffId), username: newUsername.trim().toLowerCase(), password: newPassword },
+      body: { action: 'create', staff_id: Number(newUserStaffId), username: newUsername.trim(), password: newPassword },
     })
     if (error || data?.error) {
       setManagedUsersError(data?.error || error?.message || 'เพิ่มบัญชีผู้ใช้งานไม่สำเร็จ')
@@ -476,7 +476,7 @@ export default function App() {
         action: 'update',
         staff_id: editingManagedUser.staff_directory_id,
         display_name: editDisplayName,
-        username: editUsername.trim().toLowerCase(),
+        username: editUsername.trim(),
         password: editPassword,
       },
     })
@@ -1436,7 +1436,7 @@ export default function App() {
                           {unregisteredStaff.map(person => <option key={person.staff_directory_id} value={person.staff_directory_id}>{person.full_name} · {person.unit_name || person.nursing_group || 'ไม่ระบุหน่วยงาน'}</option>)}
                         </select>
                       </label>
-                      <label>ชื่อผู้ใช้<input value={newUsername} onChange={event => setNewUsername(event.target.value.toLowerCase())} autoComplete="off" placeholder="เช่น nurse001" minLength={3} maxLength={30} pattern="[a-z0-9][a-z0-9._-]{2,29}" required /></label>
+                      <label>ชื่อผู้ใช้<input value={newUsername} onChange={event => setNewUsername(event.target.value)} autoComplete="off" placeholder="เช่น nurse001" minLength={3} maxLength={30} pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,29}" required /></label>
                       <label>รหัสผ่านเริ่มต้น<input type="password" value={newPassword} onChange={event => setNewPassword(event.target.value)} autoComplete="new-password" minLength={6} maxLength={72} placeholder="อย่างน้อย 6 ตัวอักษร" required /></label>
                     </div>
                     <p className="user-management-hint">ระบบจะเชื่อมบัญชีกับทะเบียนบุคลากรและกำหนดสิทธิ์ตามตำแหน่ง/บทบาทในทะเบียนโดยอัตโนมัติ</p>
@@ -1612,7 +1612,7 @@ export default function App() {
               {lineConnectError && <p className="account-line-feedback error">{lineConnectError}</p>}
             </section>}
             <form className="request-form" onSubmit={saveOwnAccount}>
-              <label>ชื่อผู้ใช้ใหม่<input value={accountUsername} onChange={event => setAccountUsername(event.target.value.toLowerCase())} autoComplete="username" minLength={3} maxLength={30} pattern="[a-z0-9][a-z0-9._-]{2,29}" required /></label>
+              <label>ชื่อผู้ใช้ใหม่<input value={accountUsername} onChange={event => setAccountUsername(event.target.value)} autoComplete="username" minLength={3} maxLength={30} pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,29}" required /></label>
               <label>รหัสผ่านปัจจุบัน <span className="optional">(ใช้ยืนยันตัวตน)</span><input type="password" value={accountCurrentPassword} onChange={event => setAccountCurrentPassword(event.target.value)} autoComplete="current-password" maxLength={72} placeholder="กรอกรหัสผ่านปัจจุบัน" required /></label>
               <label>รหัสผ่านใหม่ <span className="optional">(เว้นว่างหากไม่ต้องการเปลี่ยน)</span><input type="password" value={accountNewPassword} onChange={event => setAccountNewPassword(event.target.value)} autoComplete="new-password" minLength={8} maxLength={72} placeholder="อย่างน้อย 8 ตัวอักษร" /></label>
               <p className="user-management-hint"><KeyRound size={14}/> ต้องยืนยันด้วยรหัสผ่านปัจจุบันทุกครั้ง และระบบจะไม่แสดงหรือเก็บรหัสผ่านเป็นข้อความปกติ</p>
@@ -1628,7 +1628,7 @@ export default function App() {
             <div className="user-editor-identity"><strong>{editingManagedUser.full_name}</strong><span>{editingManagedUser.position || '—'} · {editingManagedUser.unit_name || editingManagedUser.nursing_group || 'ไม่ระบุหน่วยงาน'}</span><small>สิทธิ์ระบบ: {editingManagedUser.role === 'admin' ? 'ผู้ดูแลระบบ' : editingManagedUser.role === 'group_head' ? 'หัวหน้ากลุ่มงาน' : editingManagedUser.role === 'head' ? 'หัวหน้างาน' : 'บุคลากร'} (อ้างอิงจากทะเบียนบุคลากร)</small></div>
             <form className="request-form" onSubmit={saveManagedUser}>
               <label>ชื่อแสดงในระบบ<input value={editDisplayName} onChange={event => setEditDisplayName(event.target.value)} maxLength={150} required /></label>
-              <label>ชื่อผู้ใช้<input value={editUsername} onChange={event => setEditUsername(event.target.value.toLowerCase())} autoComplete="off" minLength={3} maxLength={30} pattern="[a-z0-9][a-z0-9._-]{2,29}" required /></label>
+              <label>ชื่อผู้ใช้<input value={editUsername} onChange={event => setEditUsername(event.target.value)} autoComplete="off" minLength={3} maxLength={30} pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,29}" required /></label>
               <label>ตั้งรหัสผ่านใหม่ <span className="optional">(เว้นว่างหากไม่ต้องการเปลี่ยน)</span><input type="password" value={editPassword} onChange={event => setEditPassword(event.target.value)} autoComplete="new-password" minLength={6} maxLength={72} placeholder="กรอกรหัสผ่านใหม่อย่างน้อย 6 ตัวอักษร" /></label>
               <p className="user-management-hint"><KeyRound size={14}/> ระบบไม่แสดงรหัสผ่านเดิม หากต้องการเปลี่ยนให้กำหนดรหัสผ่านใหม่เท่านั้น</p>
               {managedUsersError && <p className="form-error">{managedUsersError}</p>}
