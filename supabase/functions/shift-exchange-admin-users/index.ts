@@ -8,7 +8,7 @@ const corsHeaders = {
 };
 const json = (status: number, body: Record<string, unknown>) =>
   new Response(JSON.stringify(body), { status, headers: corsHeaders });
-const usernamePattern = /^[a-z0-9][a-z0-9._-]{2,29}$/;
+const usernamePattern = /^[A-Za-z0-9][A-Za-z0-9._-]{2,29}$/;
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -29,7 +29,7 @@ Deno.serve(async (req: Request) => {
 
   const action = String(body.action || "");
   if (action === "self_update") {
-    const username = String(body.username || "").trim().toLowerCase();
+    const username = String(body.username || "").trim();
     const currentPassword = String(body.current_password || "");
     const newPassword = body.password == null ? "" : String(body.password);
     if (!usernamePattern.test(username)) return json(400, { error: "ชื่อผู้ใช้ต้องยาว 3–30 ตัว และใช้ a-z, 0-9, จุด, ขีดกลาง หรือขีดล่าง" });
@@ -39,8 +39,8 @@ Deno.serve(async (req: Request) => {
     const { data: ownProfile, error: ownProfileError } = await admin
       .from("profiles").select("user_id,username").eq("user_id", actor.id).maybeSingle();
     if (ownProfileError || !ownProfile) return json(404, { error: "ไม่พบข้อมูลบัญชีผู้ใช้งาน" });
-    const oldUsername = String(ownProfile.username || (actor.email || "").replace(/@p4p\\.invalid$/i, "")).toLowerCase();
-    const usernameChanged = username !== oldUsername;
+    const oldUsername = String(ownProfile.username || (actor.email || "").replace(/@p4p\\.invalid$/i, ""));
+    const usernameChanged = username.toLowerCase() !== oldUsername.toLowerCase();
     if (!usernameChanged && !newPassword) return json(400, { error: "กรุณาแก้ไขชื่อผู้ใช้หรือตั้งรหัสผ่านใหม่อย่างน้อยหนึ่งรายการ" });
 
     const { data: duplicate, error: duplicateError } = await admin
@@ -61,7 +61,7 @@ Deno.serve(async (req: Request) => {
     if (authTargetError || !authTarget?.user) return json(404, { error: "ไม่พบข้อมูลบัญชีเข้าสู่ระบบ" });
     const authPatch: Record<string, unknown> = {};
     if (usernameChanged) {
-      authPatch.email = username + "@p4p.invalid";
+      authPatch.email = username.toLowerCase() + "@p4p.invalid";
       authPatch.email_confirm = true;
     }
     if (newPassword) authPatch.password = newPassword;
@@ -128,7 +128,7 @@ Deno.serve(async (req: Request) => {
 
   if (action === "create") {
     const staffId = Number(body.staff_id);
-    const username = String(body.username || "").trim().toLowerCase();
+    const username = String(body.username || "").trim();
     const password = String(body.password || "");
     if (!Number.isInteger(staffId) || staffId < 1) return json(400, { error: "กรุณาเลือกบุคลากรจากทะเบียน" });
     if (!usernamePattern.test(username)) return json(400, { error: "ชื่อผู้ใช้ต้องยาว 3–30 ตัว และใช้ a-z, 0-9, จุด, ขีดกลาง หรือขีดล่าง" });
@@ -174,7 +174,7 @@ Deno.serve(async (req: Request) => {
     const assignedRole = isChief ? "admin" : staff.org_role === "หัวหน้ากลุ่มงาน" ? "group_head" : staff.org_role === "หัวหน้างาน" ? "head" : "staff";
 
     const { data: created, error: createError } = await admin.auth.admin.createUser({
-      email: username + "@p4p.invalid", password, email_confirm: true,
+      email: username.toLowerCase() + "@p4p.invalid", password, email_confirm: true,
       user_metadata: { prefix: staff.prefix, first_name: staff.first_name, last_name: staff.last_name, position: staff.position, unit_id: unit.id },
     });
     if (createError || !created.user) {
@@ -263,8 +263,8 @@ Deno.serve(async (req: Request) => {
     if (targetAuthError || !targetAuth?.user) return json(404, { error: "ไม่พบข้อมูลบัญชีเข้าสู่ระบบ" });
     const oldUsername = String(target.username || (targetAuth.user.email || "").replace(/@p4p\.invalid$/i, ""));
     const oldDisplayName = String(target.full_name || "");
-    const newEmail = username + "@p4p.invalid";
-    const usernameChanged = username !== oldUsername.toLowerCase();
+    const newEmail = username.toLowerCase() + "@p4p.invalid";
+    const usernameChanged = username.toLowerCase() !== oldUsername.toLowerCase();
     const profileWrite = await admin.from("profiles").update({ username, full_name: displayName }).eq("user_id", target.user_id);
     if (profileWrite.error) {
       if (profileWrite.error.code === "23505") return json(409, { error: "ชื่อผู้ใช้นี้ถูกใช้แล้ว กรุณาเลือกชื่ออื่น" });
