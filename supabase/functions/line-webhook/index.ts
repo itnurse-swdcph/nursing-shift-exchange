@@ -181,7 +181,7 @@ Deno.serve(async (req: Request) => {
       }
       continue;
     }
-    const match = text.match(/^(?:LINK|เชื่อม)\s+(\d{8})$/i);
+    const match = text.match(/^(?:(?:LINK|เชื่อม)\s*)?(\d{8})$/i);
     if (!match) continue;
 
     const codeHash = await hashCode(match[1]);
