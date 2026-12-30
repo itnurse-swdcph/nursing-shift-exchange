@@ -1164,3 +1164,14 @@ h1 { margin:0; font-size:26px; font-weight:700; }
 .brand .mobile-menu-toggle { margin-left:auto; flex-shrink:0; }
 }
 @media screen and (max-width:360px) { .brand strong { font-size:15px; } }
+
+@media screen {
+.report-document-fields { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:16px 20px; padding:20px; }
+.report-document-fields label { justify-content:flex-start; min-width:0; line-height:1.5; }
+.report-document-fields input { height:44px; }
+.report-document-fields .field-title .optional { font-weight:400; font-size:13px; color:var(--muted); }
+.report-document-fields a { align-self:flex-start; padding:0; font-size:13px; }
+.report-document-fields p { font-size:13.5px; }
+.report-toolbar input, .report-toolbar .primary-button { height:44px; }
+}
+@media screen and (max-width:700px) { .report-document-fields { grid-template-columns:minmax(0,1fr); padding:14px; } }
