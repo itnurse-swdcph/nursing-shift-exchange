@@ -6,12 +6,12 @@
   "scope": "/nursing-shift-exchange/",
   "display": "standalone",
   "background_color": "#ffffff",
-  "theme_color": "#102a43",
+  "theme_color": "#17386a",
   "icons": [
     {
-      "src": "https://raw.githubusercontent.com/itnurse-swdcph/nursing-shift-exchange/main/icon.png",
+      "src": "logo-512.png",
       "type": "image/png",
-      "sizes": "any",
+      "sizes": "512x512",
       "purpose": "any maskable"
     }
   ]

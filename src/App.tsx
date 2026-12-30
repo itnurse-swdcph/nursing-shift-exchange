@@ -107,7 +107,7 @@ type MonthlyMemoHistory = {
   created_at: string
 }
 
-const APP_VERSION = '2026.12.12.3'
+const APP_VERSION = '2026.12.30.1'
 
 const navigation = [
   { label: 'ภาพรวม', icon: ClipboardList },
@@ -1111,7 +1111,7 @@ export default function App() {
     <div className="app-shell">
       <aside className={mobileMenuOpen ? "sidebar mobile-menu-open" : "sidebar"}>
         <div className="brand">
-          <div className="brand-mark"><img className="brand-logo" src="https://raw.githubusercontent.com/itnurse-swdcph/nursing-shift-exchange/main/icon.png" alt="โลโก้ระบบแลกเปลี่ยนเวร" /></div>
+          <div className="brand-mark"><img className="brand-logo" src={`${import.meta.env.BASE_URL}favicon.svg`} alt="โลโก้ระบบแลกเปลี่ยนเวร" /></div>
           <div><strong>ระบบแลกเปลี่ยนเวร</strong><span>กลุ่มการพยาบาล</span></div>
           <button className="mobile-menu-toggle" type="button" aria-label={mobileMenuOpen ? "ย่อเมนู" : "ขยายเมนู"} aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen(open => !open)}>{mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}</button>
         </div>
@@ -1154,7 +1154,7 @@ export default function App() {
         {sessionState === 'not-configured' && <div className="notice"><strong>เตรียมการเชื่อมต่อ Supabase</strong><p>กำหนดค่า VITE_SUPABASE_URL และ VITE_SUPABASE_ANON_KEY ใน environment ก่อนเปิดใช้งานระบบ</p></div>}
         {sessionState === 'signed-out' && (
           <form className="login-panel" onSubmit={handleLogin}>
-            <div><span className="section-kicker">NURSING SHIFT EXCHANGE</span><h3>เข้าสู่ระบบ</h3><p>เข้าสู่ระบบด้วยรหัสเข้าระบบ P4P(โปรแกรมเดิมของกลุ่มการพยาบาล)</p></div>
+            <div className="login-head"><img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" /><h3>ระบบแลกเปลี่ยนเวร</h3><strong>กลุ่มการพยาบาล โรงพยาบาลสมเด็จพระยุพราชสว่างแดนดิน</strong><p>เข้าสู่ระบบด้วยรหัสเข้าระบบ P4P(โปรแกรมเดิมของกลุ่มการพยาบาล)</p></div>
             <label>ชื่อผู้ใช้<input autoComplete="username" value={username} onChange={event => setUsername(event.target.value)} placeholder="กรอกชื่อผู้ใช้" required /></label>
             <label>รหัสผ่าน<input autoComplete="current-password" type="password" value={password} onChange={event => setPassword(event.target.value)} placeholder="กรอกรหัสผ่าน" required /></label>
             {authError && <p className="form-error">{authError}</p>}

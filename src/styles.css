@@ -1092,3 +1092,51 @@ h1 { color: #102f4d; font-size: 27px; }
 .approval-bulk-toolbar button { display:inline-flex; align-items:center; justify-content:center; gap:7px; }
 .request-table td:first-child input[type="checkbox"] { vertical-align:middle; }
 @media (max-width:640px) { .approval-bulk-toolbar { align-items:stretch; flex-direction:column; } .approval-bulk-toolbar > span { margin-right:0; } .approval-bulk-toolbar button { width:100%; } }
+
+/* UI refresh: screen only, so the printed memo stays as it was */
+@media screen {
+:root { font-family: 'IBM Plex Sans Thai Looped', 'Noto Sans Thai', sans-serif; --navy:#17386a; --teal:#0f8f86; --ink:#1b2840; --muted:#56657d; --line:#dbe2ec; background:#f3f5f9; color:var(--ink); }
+input, select, textarea, button { font-family: inherit; }
+.eyebrow, .section-kicker, .nav-caption { display:none; }
+h1 { margin:0; font-size:26px; font-weight:700; }
+.brand-mark { width:46px; height:46px; background:none; }
+.brand-logo { width:100%; height:100%; object-fit:contain; }
+.brand strong { font-size:16px; } .brand span { font-size:13px; }
+.nav-item { font-size:14.5px; min-height:44px; color:#3d4c66; }
+.nav-item:hover { background:#eef2f8; color:var(--navy); }
+.nav-item.active { background:var(--navy); color:#fff; }
+.nav-count { background:#c2392f; color:#fff; font-size:12px; }
+.sidebar-footer, .page-footer, .muted { font-size:12px; color:var(--muted); }
+.topbar { padding-bottom:18px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+.user-name { font-size:14px; }
+.session-pill, .logout-button, .refresh-button, .account-manage-button, .line-account-status { font-size:12.5px; min-height:36px; border-radius:8px; }
+.welcome-panel { min-height:0; padding:26px 30px; background:var(--navy); }
+.welcome-panel h2 { margin:0 0 6px; font-size:clamp(20px,2.4vw,26px); }
+.welcome-panel h2 br { display:none; }
+.welcome-panel p { font-size:14px; color:#dbe6f7; }
+.welcome-icon { width:84px; height:84px; flex:0 0 84px; }
+.content-panel, .stat-card, .feature-card, .login-panel { border-color:var(--line); border-radius:12px; }
+.panel-heading { padding-bottom:14px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+.panel-heading h3 { margin:0 0 4px; font-size:20px; } .section-heading h3 { font-size:18px; }
+.panel-heading p, .login-panel p, .notice, .empty-state, .loading-line { font-size:14px; }
+.stat-card strong { font-size:28px; } .stat-card small { font-size:14px; }
+.feature-card { min-height:0; }
+.feature-card strong { font-size:15px; } .feature-card span { font-size:13px; line-height:1.6; }
+.feature-icon, .stat-icon { background:#e3f3f1; color:var(--teal); }
+.request-form label, .login-panel label, .date-filter label, .history-filter-grid label, .report-document-fields label { font-size:14px; color:var(--ink); }
+.content-panel input:not([type=checkbox]):not([type=radio]), .content-panel select, .content-panel textarea, .login-panel input, .request-detail-modal input, .request-detail-modal select { min-height:44px; font-size:16px; border:1px solid #bfcadb; border-radius:8px; }
+.primary-button, .secondary-button, .small-primary, .small-danger, .table-detail-button { min-height:40px; font-size:14px; border-radius:8px; }
+.request-table th { font-size:13px; color:var(--navy); background:#edf1f8; }
+.request-table td { font-size:14px; } .request-table td small { font-size:12.5px; color:var(--muted); }
+.request-table tbody tr:hover { background:#f6f8fc; }
+.status-badge { font-size:12.5px; font-weight:600; }
+:focus-visible { outline:3px solid #2f7de1; outline-offset:2px; }
+.app-shell:has(.login-panel) { grid-template-columns:1fr; }
+.app-shell:has(.login-panel) > .sidebar, .app-shell:has(.login-panel) .topbar { display:none; }
+.login-panel { width:100%; max-width:420px; margin:6vh auto 0; padding:32px 28px; gap:16px; }
+.login-head { display:grid; justify-items:center; text-align:center; gap:6px; }
+.login-head img { width:80px; height:80px; }
+.login-head h3 { margin:6px 0 0; font-size:23px; } .login-head strong { font-size:13.5px; font-weight:600; }
+.login-panel .primary-button { min-height:48px; font-size:16px; }
+.login-support { font-size:13px; text-align:center; }
+}
