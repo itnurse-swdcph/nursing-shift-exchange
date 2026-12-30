@@ -107,7 +107,7 @@ type MonthlyMemoHistory = {
   created_at: string
 }
 
-const APP_VERSION = '2026.12.30.2'
+const APP_VERSION = '2026.12.30.3'
 
 const navigation = [
   { label: 'ภาพรวม', icon: ClipboardList },

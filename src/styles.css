@@ -1095,7 +1095,7 @@ h1 { color: #102f4d; font-size: 27px; }
 
 /* UI refresh: screen only, so the printed memo stays as it was */
 @media screen {
-:root { font-family: 'IBM Plex Sans Thai Looped', 'Noto Sans Thai', sans-serif; --navy:#17386a; --teal:#0f8f86; --ink:#1b2840; --muted:#56657d; --line:#dbe2ec; background:#f3f5f9; color:var(--ink); }
+:root { font-family: 'Sarabun', sans-serif; --navy:#17386a; --teal:#0f8f86; --ink:#1b2840; --muted:#56657d; --line:#dbe2ec; background:#f3f5f9; color:var(--ink); }
 input, select, textarea, button { font-family: inherit; }
 .eyebrow, .section-kicker, .nav-caption { display:none; }
 h1 { margin:0; font-size:26px; font-weight:700; }
@@ -1154,3 +1154,13 @@ h1 { margin:0; font-size:26px; font-weight:700; }
 .welcome-panel::before { content:''; display:block; aspect-ratio:16/9; background:url('./assets/hero.webp') 72% center / cover no-repeat; }
 .welcome-copy { max-width:none; padding:16px 18px 20px; }
 }
+
+@media screen {
+.brand { gap:10px; padding-left:0; padding-right:0; }
+.brand-mark { width:44px; height:44px; flex:0 0 44px; }
+.brand > div:not(.brand-mark) { min-width:0; }
+.brand strong { font-size:17px; line-height:1.35; white-space:nowrap; }
+.brand span { font-size:14px; line-height:1.35; margin-top:0; }
+.brand .mobile-menu-toggle { margin-left:auto; flex-shrink:0; }
+}
+@media screen and (max-width:360px) { .brand strong { font-size:15px; } }
