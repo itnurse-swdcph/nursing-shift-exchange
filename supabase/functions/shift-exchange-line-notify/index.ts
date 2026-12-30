@@ -10,7 +10,7 @@ const json = (status: number, body: Record<string, unknown>) =>
   new Response(JSON.stringify(body), { status, headers: corsHeaders });
 
 const appUrl = "https://itnurse-swdcph.github.io/nursing-shift-exchange/";
-const flexMessage = (title: string, detail: string, accent = "#0F766E", actions: Array<{label:string; token:string}> = []) => ({
+const flexMessage = (title: string, detail: string, accent = "#0F766E", actions: Array<{label:string; token:string}> = [], requestId = "") => ({
   type: "flex",
   altText: title + " — " + detail.replace(/\s+/g, " ").slice(0, 180),
   contents: {
@@ -37,7 +37,7 @@ const flexMessage = (title: string, detail: string, accent = "#0F766E", actions:
         ...actions.map((item, index) => ({
           type: "button", style: index === 0 ? "primary" : "secondary",
           color: index === 0 ? accent : "#B83232",
-          action: { type: "postback", label: item.label, data: "t=" + encodeURIComponent(item.token), displayText: item.label }
+          action: { type: "postback", label: item.label, data: "t=" + encodeURIComponent(item.token) + "&r=" + requestId, displayText: item.label }
         })),
         { type: "button", style: "link", action: { type: "uri", label: "เปิดระบบแลกเวร", uri: appUrl } }
       ]
@@ -45,6 +45,58 @@ const flexMessage = (title: string, detail: string, accent = "#0F766E", actions:
     styles: { footer: { separator: true, separatorColor: "#D9E2EC" } }
   }
 });
+
+// Spreads the monthly quota across the month. Messages that need action get a higher ceiling.
+async function hasQuota(accessToken: string, urgent: boolean) {
+  try {
+    const res = await fetch("https://api.line.me/v2/bot/message/quota/consumption", { headers: { Authorization: "Bearer " + accessToken } });
+    if (!res.ok) return true;
+    const used = Number((await res.json()).totalUsage || 0);
+    const now = new Date(Date.now() + 7 * 3600_000);
+    const days = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).getUTCDate();
+    const pace = 300 * now.getUTCDate() / days;
+    return used < Math.min(300, urgent ? pace + 30 : pace * 0.7);
+  } catch { return true; }
+}
+
+async function sendDigest(admin: any, accessToken: string) {
+  const counts = new Map<number, number>();
+  const { data: rows, error } = await admin.from("shift_change_approvals")
+    .select("step_code,approver_staff_directory_id,shift_change_requests!inner(status,requester_staff_directory_id)")
+    .eq("decision", "pending")
+    .in("shift_change_requests.status", ["waiting_unit_head", "waiting_group_head", "waiting_refer_head", "waiting_nursing_head"])
+    .limit(5000);
+  if (error) return { error: error.message };
+  for (const row of rows || []) {
+    const request = row.shift_change_requests;
+    if (request.status !== "waiting_" + row.step_code) continue;
+    const staffIds = row.step_code === "refer_head"
+      ? [378, 411].filter(id => id !== request.requester_staff_directory_id)
+      : [row.approver_staff_directory_id];
+    for (const id of staffIds) counts.set(id, (counts.get(id) || 0) + 1);
+  }
+  const today = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
+  let sent = 0;
+  // Largest queues first, so they are served if the quota runs short.
+  for (const [staffId, count] of [...counts].sort((a, b) => b[1] - a[1])) {
+    const { data: profile } = await admin.from("profiles").select("user_id").eq("staff_directory_id", staffId).maybeSingle();
+    if (!profile) continue;
+    const { data: link } = await admin.from("line_user_links").select("line_user_id").eq("user_id", profile.user_id).eq("is_active", true).maybeSingle();
+    if (!link) continue;
+    // The log table needs a request_id, so the once-a-day guard uses LINE's retry key instead.
+    const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(today + profile.user_id)));
+    const hex = Array.from(hash.slice(0, 16)).map(v => v.toString(16).padStart(2, "0")).join("");
+    const retryKey = hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
+    if (!(await hasQuota(accessToken, true))) break;
+    const res = await fetch("https://api.line.me/v2/bot/message/push", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + accessToken, "X-Line-Retry-Key": retryKey },
+      body: JSON.stringify({ to: link.line_user_id, messages: [{ type: "text", text: "คุณมีคำขอแลกเวรรออนุมัติ " + count + " รายการ\nกดเมนู หรือพิมพ์ “งานรอฉัน” เพื่อดูและอนุมัติ" }] }),
+    });
+    if (res.ok) sent++;
+  }
+  return { approvers: counts.size, sent };
+}
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -54,6 +106,12 @@ Deno.serve(async (req: Request) => {
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const accessToken = Deno.env.get("LINE_CHANNEL_ACCESS_TOKEN");
   if (!url || !serviceKey || !accessToken) return json(503, { error: "LINE Messaging API ยังตั้งค่าไม่ครบ" });
+
+  const digestSecret = Deno.env.get("DIGEST_SECRET");
+  if (digestSecret && req.headers.get("x-digest-secret") === digestSecret) {
+    const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
+    return json(200, await sendDigest(admin, accessToken));
+  }
 
   const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
   if (!token) return json(401, { error: "กรุณาเข้าสู่ระบบ" });
@@ -230,7 +288,8 @@ Deno.serve(async (req: Request) => {
 
   let sent = 0;
   let skipped = 0;
-  for (const target of targets) {
+  const pushTypes = ["request_submitted", "final_approved_requester", "request_rejected", "request_cancelled"];
+  for (const target of targets.filter(t => pushTypes.includes(t.eventType))) {
     const { data: lineLink } = await admin.from("line_user_links")
       .select("line_user_id").eq("user_id", target.userId).eq("is_active", true).maybeSingle();
     const eventKey = requestId + ":" + target.eventType + ":" + target.userId;
@@ -250,6 +309,8 @@ Deno.serve(async (req: Request) => {
       skipped++;
       continue;
     }
+
+    if (!(await hasQuota(accessToken, target.eventType === "request_submitted"))) { skipped++; continue; }
 
     let logId = previous?.id;
     if (logId) {
@@ -291,7 +352,7 @@ Deno.serve(async (req: Request) => {
       const lineResponse = await fetch("https://api.line.me/v2/bot/message/push", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + accessToken },
-        body: JSON.stringify({ to: lineLink.line_user_id, messages: [flexMessage(flexTitles[target.eventType] || "แจ้งเตือนระบบแลกเวร", target.message, target.eventType.includes("approved") ? "#0F766E" : target.eventType.includes("rejected") || target.eventType.includes("cancelled") ? "#B45309" : "#2563EB", actionButtons)] }),
+        body: JSON.stringify({ to: lineLink.line_user_id, messages: [flexMessage(flexTitles[target.eventType] || "แจ้งเตือนระบบแลกเวร", target.message, target.eventType.includes("approved") ? "#0F766E" : target.eventType.includes("rejected") || target.eventType.includes("cancelled") ? "#B45309" : "#2563EB", actionButtons, requestId)] }),
       });
       const responseText = await lineResponse.text();
       if (!lineResponse.ok) {
