@@ -107,7 +107,7 @@ type MonthlyMemoHistory = {
   created_at: string
 }
 
-const APP_VERSION = '2026.12.30.1'
+const APP_VERSION = '2026.12.30.2'
 
 const navigation = [
   { label: 'ภาพรวม', icon: ClipboardList },
@@ -158,6 +158,15 @@ function thaiDateShort(value: string | null | undefined) {
 function officeUnitName(value: string | null | undefined, prefix: 'งาน' | 'กลุ่มงาน') {
   const name = String(value || '').trim().replace(/^(?:(?:กลุ่มงาน|งาน)\s*)+/u, '').trim()
   return name ? `${prefix}${name}` : ''
+}
+
+function greeting() {
+  const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Bangkok' }).format(new Date()))
+  if (hour >= 5 && hour < 11) return 'สวัสดีตอนเช้า'
+  if (hour >= 11 && hour < 13) return 'สวัสดีตอนเที่ยง'
+  if (hour >= 13 && hour < 16) return 'สวัสดีตอนบ่าย'
+  if (hour >= 16 && hour < 19) return 'สวัสดีตอนเย็น'
+  return 'สวัสดีตอนค่ำ'
 }
 
 function statusClass(status: string) {
@@ -1252,8 +1261,7 @@ export default function App() {
             {activePage === 'ภาพรวม' && (
               <>
                 <section className="welcome-panel">
-                  <div className="welcome-copy"><span className="section-kicker">SHIFT EXCHANGE PORTAL</span><h2>จัดการการเปลี่ยนเวร<br />อย่างเป็นระบบและตรวจสอบได้</h2><p>บันทึกคำขอ ติดตามผู้รับเปลี่ยนเวร และดำเนินการอนุมัติตามลำดับของกลุ่มการพยาบาล</p></div>
-                  <div className="welcome-icon"><CalendarDays size={54} strokeWidth={1.2} /></div>
+                  <div className="welcome-copy"><h2>{greeting()}{profile?.full_name ? <><br /><span>คุณ{profile.full_name.replace(/^\s*(นางสาว|น\.ส\.|นาง|นาย)\s*/u, '')}</span></> : null}</h2><p>จัดการการเปลี่ยนเวรอย่างเป็นระบบและตรวจสอบได้</p></div>
                 </section>
                 <div className="stat-grid">
                   {dashboardCounts.map(({ label, value, icon: Icon }) => <div className="stat-card" key={label}><span className="stat-icon"><Icon size={18} /></span><div><strong>{value}</strong><small>{label}</small></div></div>)}
