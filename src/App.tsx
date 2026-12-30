@@ -7,6 +7,7 @@ import {
   Building2, Ambulance, Stethoscope, Clock3, UserCog, UserPlus, KeyRound, Save, Phone, MessageCircle, UserRound,
 } from 'lucide-react'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
+import PushSetup, { disablePush } from './PushSetup'
 import { MEMO_PREFIXES } from './data/memoPrefixes'
 
 type SessionState = 'checking' | 'signed-in' | 'signed-out' | 'not-configured'
@@ -107,7 +108,7 @@ type MonthlyMemoHistory = {
   created_at: string
 }
 
-const APP_VERSION = '2026.12.30.4'
+const APP_VERSION = '2026.12.30.5'
 
 const navigation = [
   { label: 'ภาพรวม', icon: ClipboardList },
@@ -909,6 +910,7 @@ export default function App() {
   }
 
   async function handleLogout() {
+    await disablePush()
     if (!supabase) return
     await supabase.auth.signOut()
     setProfile(null)
@@ -1151,6 +1153,7 @@ export default function App() {
                 {lineStatusLoading ? 'กำลังตรวจสอบ LINE' : lineLinked ? 'เชื่อมต่อ LINE แล้ว' : 'ยังไม่เชื่อมต่อ LINE'}
               </span>
             )}
+            {sessionState === 'signed-in' && profile && <PushSetup key={authUserId} blocked={lineEnabled && !lineLinked && !linePromptDismissed} />}
             {sessionState === 'signed-in' && <button className="account-manage-button" type="button" onClick={openAccountManager}><UserCog size={15}/> จัดการบัญชี</button>}
             {sessionState === 'signed-in' && <button className="logout-button" onClick={handleLogout} type="button"><LogOut size={15} /> ออกจากระบบ</button>}
             {sessionState === 'signed-in' && <button className="refresh-button" onClick={refreshWorkspace} type="button" disabled={workspaceLoading}><RefreshCw size={14} /> รีเฟรช</button>}

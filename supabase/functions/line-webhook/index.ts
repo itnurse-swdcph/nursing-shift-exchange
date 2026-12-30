@@ -90,27 +90,14 @@ async function replyInbox(admin: any, replyToken: string, lineUserId: string, ac
   if (!res.ok) console.error("LINE inbox reply failed", res.status, await res.text());
 }
 
-// A button press in LINE must still tell the requester the final result.
-async function pushResult(admin: any, requestId: string, accessToken: string) {
-  const { data: request } = await admin.from("shift_change_requests").select(fields).eq("id", requestId).maybeSingle();
-  if (!request || !["approved", "rejected"].includes(request.status)) return;
-  const eventType = request.status === "approved" ? "final_approved_requester" : "request_rejected";
-  const eventKey = requestId + ":" + eventType + ":" + request.requester_user_id;
-  const { data: previous } = await admin.from("line_notification_logs").select("id").eq("event_key", eventKey).maybeSingle();
-  if (previous) return;
-  const { data: link } = await admin.from("line_user_links").select("line_user_id").eq("user_id", request.requester_user_id).eq("is_active", true).maybeSingle();
-  if (!link) return;
-  const usage = await fetch("https://api.line.me/v2/bot/message/quota/consumption", { headers: { Authorization: "Bearer " + accessToken } });
-  const now = new Date(Date.now() + 7 * 3600_000);
-  const days = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).getUTCDate();
-  if (usage.ok && Number((await usage.json()).totalUsage) >= 210 * now.getUTCDate() / days) return;
-  const text = "คำขอแลกเวรวันที่ " + thaiDate(request.shift_date) + " เวร" + (periods[request.shift_period] || request.shift_period) + (request.status === "approved" ? " ได้รับอนุมัติแล้ว" : " ไม่ได้รับอนุมัติ");
-  const res = await fetch("https://api.line.me/v2/bot/message/push", {
-    method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + accessToken },
-    body: JSON.stringify({ to: link.line_user_id, messages: [{ type: "text", text }] }),
+// A button press in LINE must still notify the next person in the workflow.
+async function notifyNext(requestId: string) {
+  const res = await fetch(Deno.env.get("SUPABASE_URL") + "/functions/v1/shift-exchange-line-notify", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"), "x-digest-secret": Deno.env.get("DIGEST_SECRET") || "" },
+    body: JSON.stringify({ action: "workflow_updated", request_id: requestId }),
   });
-  await admin.from("line_notification_logs").insert({ event_key: eventKey, request_id: requestId, user_id: request.requester_user_id,
-    line_user_id: link.line_user_id, event_type: eventType, status: res.ok ? "sent" : "failed", sent_at: res.ok ? new Date().toISOString() : null });
+  if (!res.ok) console.error("notify failed", res.status);
 }
 
 Deno.serve(async (req: Request) => {
@@ -176,8 +163,8 @@ Deno.serve(async (req: Request) => {
         actionText = "บันทึกผลไม่อนุมัติคำขอเรียบร้อยแล้ว";
       }
       const actedId = data.get("r");
-      if (!actionError && actedId && accessToken) {
-        try { await pushResult(admin, actedId, accessToken); } catch (error) { console.error("LINE result push failed", error); }
+      if (!actionError && actedId) {
+        try { await notifyNext(actedId); } catch (error) { console.error("notify failed", error); }
       }
       if (event.replyToken && accessToken) {
         try { await reply(event.replyToken, actionText, accessToken); } catch (error) { console.error("LINE postback reply failed", error); }

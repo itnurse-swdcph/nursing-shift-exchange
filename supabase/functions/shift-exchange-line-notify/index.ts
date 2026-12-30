@@ -1,3 +1,4 @@
+import webpush from "npm:web-push@3.6.7";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
@@ -46,8 +47,29 @@ const flexMessage = (title: string, detail: string, accent = "#0F766E", actions:
   }
 });
 
+// Web Push is free and unlimited. Returns true when at least one device accepted it.
+async function webPush(admin: any, userId: string, title: string, body: string, tag: string) {
+  const publicKey = "BBogSNfGuuFUkgnRxNXA16N7tJ3rafK9A2HsTspmv7CAXoUcrFF1Asm2nJ3U4pXbzGdBXBYZhgxtw7_GhIzR2yM";
+  const privateKey = Deno.env.get("VAPID_PRIVATE_KEY");
+  if (!privateKey) return false;
+  const { data: subs } = await admin.from("web_push_subscriptions").select("endpoint,p256dh,auth").eq("user_id", userId);
+  let ok = false;
+  for (const sub of subs || []) {
+    try {
+      await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+        JSON.stringify({ title, body, tag }), { TTL: 86400, urgency: "high", timeout: 10000,
+          vapidDetails: { subject: appUrl, publicKey, privateKey } });
+      ok = true;
+    } catch (error: any) {
+      if (error?.statusCode === 404 || error?.statusCode === 410) await admin.from("web_push_subscriptions").delete().eq("endpoint", sub.endpoint);
+      else console.error("web push failed", error?.statusCode, String(error));
+    }
+  }
+  return ok;
+}
+
 // Spreads the monthly quota across the month. Messages that need action get a higher ceiling.
-async function hasQuota(accessToken: string, urgent: boolean) {
+async function hasQuota(accessToken: string, level: "recipient" | "digest" | "result") {
   try {
     const res = await fetch("https://api.line.me/v2/bot/message/quota/consumption", { headers: { Authorization: "Bearer " + accessToken } });
     if (!res.ok) return true;
@@ -55,14 +77,17 @@ async function hasQuota(accessToken: string, urgent: boolean) {
     const now = new Date(Date.now() + 7 * 3600_000);
     const days = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).getUTCDate();
     const pace = 300 * now.getUTCDate() / days;
-    return used < Math.min(300, urgent ? pace + 30 : pace * 0.7);
+    // The recipient is always told while any quota is left.
+    if (level === "recipient") return used < 300;
+    return used < Math.min(300, level === "digest" ? pace + 30 : pace * 0.7);
   } catch { return true; }
 }
 
 async function sendDigest(admin: any, accessToken: string) {
-  const counts = new Map<number, number>();
+  const counts = new Map<number, { total: number; urgent: number }>();
+  const day = (offset: number) => new Date(Date.now() + 7 * 3600_000 + offset * 86400_000).toISOString().slice(0, 10);
   const { data: rows, error } = await admin.from("shift_change_approvals")
-    .select("step_code,approver_staff_directory_id,shift_change_requests!inner(status,requester_staff_directory_id)")
+    .select("step_code,approver_staff_directory_id,shift_change_requests!inner(status,requester_staff_directory_id,shift_date)")
     .eq("decision", "pending")
     .in("shift_change_requests.status", ["waiting_unit_head", "waiting_group_head", "waiting_refer_head", "waiting_nursing_head"])
     .limit(5000);
@@ -73,29 +98,37 @@ async function sendDigest(admin: any, accessToken: string) {
     const staffIds = row.step_code === "refer_head"
       ? [378, 411].filter(id => id !== request.requester_staff_directory_id)
       : [row.approver_staff_directory_id];
-    for (const id of staffIds) counts.set(id, (counts.get(id) || 0) + 1);
+    // Approval is due before the shift, or at most one day after it.
+    const urgent = request.shift_date >= day(-1) && request.shift_date <= day(1) ? 1 : 0;
+    for (const id of staffIds) {
+      const item = counts.get(id) || { total: 0, urgent: 0 };
+      counts.set(id, { total: item.total + 1, urgent: item.urgent + urgent });
+    }
   }
   const today = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
   let sent = 0;
-  // Largest queues first, so they are served if the quota runs short.
-  for (const [staffId, count] of [...counts].sort((a, b) => b[1] - a[1])) {
+  // Most urgent first, so they are served if the quota runs short.
+  let pushed = 0;
+  for (const [staffId, { total, urgent }] of [...counts].sort((a, b) => b[1].urgent - a[1].urgent || b[1].total - a[1].total)) {
     const { data: profile } = await admin.from("profiles").select("user_id").eq("staff_directory_id", staffId).maybeSingle();
     if (!profile) continue;
+    const summary = "คุณมีคำขอแลกเวรรออนุมัติ " + total + " รายการ" + (urgent ? " (ใกล้ครบกำหนด " + urgent + " รายการ)" : "");
+    if (await webPush(admin, profile.user_id, "งานรออนุมัติ", summary, "digest")) { pushed++; continue; }
     const { data: link } = await admin.from("line_user_links").select("line_user_id").eq("user_id", profile.user_id).eq("is_active", true).maybeSingle();
     if (!link) continue;
     // The log table needs a request_id, so the once-a-day guard uses LINE's retry key instead.
     const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(today + profile.user_id)));
     const hex = Array.from(hash.slice(0, 16)).map(v => v.toString(16).padStart(2, "0")).join("");
     const retryKey = hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
-    if (!(await hasQuota(accessToken, true))) break;
+    if (!(await hasQuota(accessToken, "digest"))) continue;
     const res = await fetch("https://api.line.me/v2/bot/message/push", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + accessToken, "X-Line-Retry-Key": retryKey },
-      body: JSON.stringify({ to: link.line_user_id, messages: [{ type: "text", text: "คุณมีคำขอแลกเวรรออนุมัติ " + count + " รายการ\nกดเมนู หรือพิมพ์ “งานรอฉัน” เพื่อดูและอนุมัติ" }] }),
+      body: JSON.stringify({ to: link.line_user_id, messages: [{ type: "text", text: summary + "\nกดเมนู หรือพิมพ์ “งานรอฉัน” เพื่อดูและอนุมัติ" }] }),
     });
     if (res.ok) sent++;
   }
-  return { approvers: counts.size, sent };
+  return { approvers: counts.size, sent, pushed };
 }
 
 Deno.serve(async (req: Request) => {
@@ -108,22 +141,27 @@ Deno.serve(async (req: Request) => {
   if (!url || !serviceKey || !accessToken) return json(503, { error: "LINE Messaging API ยังตั้งค่าไม่ครบ" });
 
   const digestSecret = Deno.env.get("DIGEST_SECRET");
-  if (digestSecret && req.headers.get("x-digest-secret") === digestSecret) {
+  const internal = Boolean(digestSecret) && req.headers.get("x-digest-secret") === digestSecret;
+  let body: any = {};
+  try { body = await req.json(); } catch { return json(400, { error: "ข้อมูลไม่ถูกต้อง" }); }
+  if (internal && !body.request_id) {
     const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
     return json(200, await sendDigest(admin, accessToken));
   }
 
   const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
-  if (!token) return json(401, { error: "กรุณาเข้าสู่ระบบ" });
+  if (!internal && !token) return json(401, { error: "กรุณาเข้าสู่ระบบ" });
   const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
-  const { data: authData, error: authError } = await admin.auth.getUser(token);
+  const { data: authData, error: authError } = internal ? { data: { user: null }, error: null } : await admin.auth.getUser(token);
   const actor = authData?.user;
-  if (authError || !actor) return json(401, { error: "เซสชันหมดอายุ" });
+  if (!internal && (authError || !actor)) return json(401, { error: "เซสชันหมดอายุ" });
 
-  let body: any;
-  try { body = await req.json(); } catch { return json(400, { error: "ข้อมูลไม่ถูกต้อง" }); }
   const action = String(body.action || "");
-  if (action === "test_message") {
+  if (action === "test_push" && actor) {
+    const ok = await webPush(admin, actor.id, "ทดสอบการแจ้งเตือน", "เครื่องนี้พร้อมรับการแจ้งเตือนแล้ว", "test");
+    return json(200, { sent: ok ? 1 : 0 });
+  }
+  if (action === "test_message" && actor) {
     const { data: lineLink, error: linkError } = await admin.from("line_user_links")
       .select("line_user_id").eq("user_id", actor.id).eq("is_active", true).maybeSingle();
     if (linkError) return json(500, { error: "ตรวจสอบการเชื่อมต่อ LINE ไม่สำเร็จ" });
@@ -152,8 +190,8 @@ Deno.serve(async (req: Request) => {
   if (requestError || !request) return json(404, { error: "ไม่พบคำขอแลกเวร" });
 
   const { data: actorProfile } = await admin.from("profiles")
-    .select("staff_directory_id").eq("user_id", actor.id).maybeSingle();
-  const isCentralAdmin = String(actor.email || "").toLowerCase() === "11450@p4p.invalid";
+    .select("staff_directory_id").eq("user_id", actor?.id ?? "00000000-0000-0000-0000-000000000000").maybeSingle();
+  const isCentralAdmin = String(actor?.email || "").toLowerCase() === "11450@p4p.invalid";
   let isApprover = false;
   if (actorProfile?.staff_directory_id != null) {
     const { data: approval } = await admin.from("shift_change_approvals")
@@ -161,8 +199,8 @@ Deno.serve(async (req: Request) => {
       .eq("approver_staff_directory_id", actorProfile.staff_directory_id).limit(1).maybeSingle();
     isApprover = Boolean(approval) || (request.request_type === "refer" && [378, 411].includes(actorProfile.staff_directory_id));
   }
-  const isParticipant = actor.id === request.requester_user_id || actor.id === request.recipient_user_id;
-  if (!isCentralAdmin && !isParticipant && !isApprover) return json(403, { error: "ไม่มีสิทธิ์ส่งการแจ้งเตือนสำหรับรายการนี้" });
+  const isParticipant = actor?.id === request.requester_user_id || actor?.id === request.recipient_user_id;
+  if (!internal && !isCentralAdmin && !isParticipant && !isApprover) return json(403, { error: "ไม่มีสิทธิ์ส่งการแจ้งเตือนสำหรับรายการนี้" });
 
   const targets: Array<{ userId: string; eventType: string; message: string }> = [];
   const flexTitles: Record<string, string> = {
@@ -289,7 +327,12 @@ Deno.serve(async (req: Request) => {
   let sent = 0;
   let skipped = 0;
   const pushTypes = ["request_submitted", "final_approved_requester", "request_rejected", "request_cancelled"];
-  for (const target of targets.filter(t => pushTypes.includes(t.eventType))) {
+  let pushed = 0;
+  for (const target of targets) {
+    const delivered = await webPush(admin, target.userId, flexTitles[target.eventType] || "แจ้งเตือนระบบแลกเวร", target.eventType.startsWith("approval_") || target.eventType === "request_submitted" ? "ผู้ขอ: " + request.requester_name + " " + summary : target.message, requestId + target.eventType);
+    if (delivered) pushed++;
+    // LINE quota: approvers use the digest and the menu; a delivered Web Push replaces result messages.
+    if (!pushTypes.includes(target.eventType) || (delivered && target.eventType !== "request_submitted")) continue;
     const { data: lineLink } = await admin.from("line_user_links")
       .select("line_user_id").eq("user_id", target.userId).eq("is_active", true).maybeSingle();
     const eventKey = requestId + ":" + target.eventType + ":" + target.userId;
@@ -310,7 +353,7 @@ Deno.serve(async (req: Request) => {
       continue;
     }
 
-    if (!(await hasQuota(accessToken, target.eventType === "request_submitted"))) { skipped++; continue; }
+    if (!(await hasQuota(accessToken, target.eventType === "request_submitted" ? "recipient" : "result"))) { skipped++; continue; }
 
     let logId = previous?.id;
     if (logId) {
@@ -372,5 +415,5 @@ Deno.serve(async (req: Request) => {
     }
   }
 
-  return json(200, { success: true, sent, skipped, status: request.status });
+  return json(200, { success: true, sent, pushed, skipped, status: request.status });
 });

@@ -1175,3 +1175,8 @@ h1 { margin:0; font-size:26px; font-weight:700; }
 .report-toolbar input, .report-toolbar .primary-button { height:44px; }
 }
 @media screen and (max-width:700px) { .report-document-fields { grid-template-columns:minmax(0,1fr); padding:14px; } }
+.push-modal { max-width:460px; font-size:14px; line-height:1.7; }
+.push-modal h4 { margin:12px 0 4px; } .push-modal ol { margin:0; padding-left:20px; }
+.push-qr { margin:8px 0; text-align:center; } .push-qr img { width:170px; height:170px; }
+.push-actions { display:flex; gap:10px; flex-wrap:wrap; margin-top:14px; } .push-actions button { flex:1; padding:8px 14px; }
+@media (max-width:700px) { .push-qr { display:none; } }
