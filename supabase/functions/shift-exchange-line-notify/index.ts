@@ -10,7 +10,7 @@ const corsHeaders = {
 const json = (status: number, body: Record<string, unknown>) =>
   new Response(JSON.stringify(body), { status, headers: corsHeaders });
 
-const appUrl = "https://itnurse-swdcph.github.io/nursing-shift-exchange/";
+const appUrl = "https://shiftswdcph.vercel.app/";
 const flexMessage = (title: string, detail: string, accent = "#0F766E", actions: Array<{label:string; token:string}> = [], requestId = "") => ({
   type: "flex",
   altText: title + " — " + detail.replace(/\s+/g, " ").slice(0, 180),
