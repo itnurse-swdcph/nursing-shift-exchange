@@ -108,7 +108,7 @@ type MonthlyMemoHistory = {
   created_at: string
 }
 
-const APP_VERSION = '2026.12.30.6'
+const APP_VERSION = '2027.01.02.1'
 
 const navigation = [
   { label: 'ภาพรวม', icon: ClipboardList },
@@ -272,6 +272,7 @@ export default function App() {
   const [historyFrom, setHistoryFrom] = useState('')
   const [historyTo, setHistoryTo] = useState('')
   const [historyStatus, setHistoryStatus] = useState('')
+  const [historyRequestType, setHistoryRequestType] = useState('')
   const [historySearch, setHistorySearch] = useState('')
   const [workspaceError, setWorkspaceError] = useState('')
   const [workspaceLoading, setWorkspaceLoading] = useState(false)
@@ -310,9 +311,7 @@ export default function App() {
 
   const profileStaff = staff.find(person => person.staff_directory_id === profile?.staff_directory_id)
   const isReferApprovalUser = [378, 411].includes(profile?.staff_directory_id ?? -1)
-  const canBrowseHistory = isCentralAdmin || isReferApprovalUser
-    || ['head', 'group_head'].includes(profile?.role ?? '')
-    || ['หัวหน้างาน', 'หัวหน้ากลุ่มงาน', 'หัวหน้าพยาบาล', 'รักษาการหัวหน้าพยาบาล'].includes(profile?.org_role || profileStaff?.org_role || '')
+  const canBrowseHistory = Boolean(profile?.staff_directory_id)
   const historyGroupOptions = useMemo(() => [...new Set(staff.map(person => person.nursing_group).filter((value): value is string => Boolean(value?.trim())))].sort((a,b) => a.localeCompare(b, 'th')), [staff])
   const historyUnitOptions = useMemo(() => [...new Set(staff.filter(person => !historyGroup || person.nursing_group === historyGroup).map(person => person.unit_name).filter((value): value is string => Boolean(value?.trim())))].sort((a,b) => a.localeCompare(b, 'th')), [staff, historyGroup])
   const historyStaffOptions = useMemo(() => staff.filter(person =>
@@ -594,6 +593,7 @@ export default function App() {
       p_staff_directory_id: historyStaffId ? Number(historyStaffId) : null,
       p_date_from: historyFrom || null, p_date_to: historyTo || null,
       p_status: historyStatus || null, p_search: historySearch.trim() || null, p_limit: 5000,
+      p_request_type: historyRequestType || null,
     })
     if (error) { setHistoryError(error.message); setHistoryRequests([]) }
     else setHistoryRequests((data ?? []) as ShiftRequest[])
@@ -1395,11 +1395,12 @@ export default function App() {
 
             {activePage === 'สืบค้นประวัติการแลกเวร' && canBrowseHistory && (
               <section className="content-panel history-search-screen">
-                <div className="panel-heading"><div><span className="section-kicker">SHIFT EXCHANGE AUDIT</span><h3>สืบค้นประวัติคำขอแลกเปลี่ยนเวร</h3><p>ค้นดูประวัติคำขอของบุคลากรทุกกลุ่มงานและทุกหน่วยงาน พร้อมรายละเอียดผู้รับและผู้อนุมัติ</p></div><span className="muted">{historyRequests.length.toLocaleString('en-US')} รายการ</span></div>
+                <div className="panel-heading"><div><span className="section-kicker">SHIFT EXCHANGE AUDIT</span><h3>สืบค้นประวัติคำขอแลกเปลี่ยนเวร</h3><p>ค้นดูประวัติคำขอตามสิทธิ์ของบัญชี พร้อมกรองประเภทเวรและรายละเอียดผู้รับ/ผู้อนุมัติ</p></div><span className="muted">{historyRequests.length.toLocaleString('en-US')} รายการ</span></div>
                 <div className="history-filter-grid">
                   <label>กลุ่มงาน<select value={historyGroup} onChange={event => { setHistoryGroup(event.target.value); setHistoryUnit(''); setHistoryStaffId('') }}><option value="">ทุกกลุ่มงาน</option>{historyGroupOptions.map(group => <option key={group} value={group}>{group}</option>)}</select></label>
                   <label>หน่วยงาน<select value={historyUnit} onChange={event => { setHistoryUnit(event.target.value); setHistoryStaffId('') }}><option value="">ทุกหน่วยงาน</option>{historyUnitOptions.map(unit => <option key={unit} value={unit}>{unit}</option>)}</select></label>
                   <label>บุคลากรผู้ขอ<select value={historyStaffId} onChange={event => setHistoryStaffId(event.target.value)}><option value="">ทุกคน</option>{historyStaffOptions.map(person => <option key={person.staff_directory_id} value={person.staff_directory_id}>{person.full_name}</option>)}</select></label>
+                  <label>ประเภทเวร<select value={historyRequestType} onChange={event => setHistoryRequestType(event.target.value)}><option value="">ทุกประเภทเวร</option>{Object.entries(typeLabels).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label>
                   <label>สถานะคำขอ<select value={historyStatus} onChange={event => setHistoryStatus(event.target.value)}><option value="">ทุกสถานะ</option>{Object.entries(statusLabels).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label>
                   <label>ตั้งแต่วันที่<input type="date" value={historyFrom} onChange={event => setHistoryFrom(event.target.value)} /></label>
                   <label>ถึงวันที่<input type="date" value={historyTo} onChange={event => setHistoryTo(event.target.value)} /></label>
@@ -1408,7 +1409,7 @@ export default function App() {
                 <p className="history-result-note">ค้นหาครอบคลุมทุกหน่วยงาน แสดงผลสูงสุด 5,000 รายการต่อการค้นหา · ไฟล์ CSV รองรับการเปิดด้วย Microsoft Excel</p>
                 <div className="history-toolbar">
                   <button className="primary-button" type="button" disabled={historyLoading} onClick={loadHistoryRequests}>{historyLoading ? <RefreshCw size={15} className="spin" /> : <Search size={15}/>} ค้นหาประวัติ</button>
-                  <button className="secondary-button" type="button" onClick={async () => { setHistoryGroup(''); setHistoryUnit(''); setHistoryStaffId(''); setHistoryFrom(''); setHistoryTo(''); setHistoryStatus(''); setHistorySearch(''); if (!supabase) return; setHistoryLoading(true); const {data,error}=await supabase.rpc('get_shift_exchange_history_search',{p_group_name:null,p_unit_name:null,p_staff_directory_id:null,p_date_from:null,p_date_to:null,p_status:null,p_search:null,p_limit:5000}); if(error){setHistoryError(error.message);setHistoryRequests([])}else{setHistoryError('');setHistoryRequests((data??[]) as ShiftRequest[])} setHistoryLoading(false) }}>ล้างตัวกรอง</button>
+                  <button className="secondary-button" type="button" onClick={async () => { setHistoryGroup(''); setHistoryUnit(''); setHistoryStaffId(''); setHistoryFrom(''); setHistoryTo(''); setHistoryStatus(''); setHistoryRequestType(''); setHistorySearch(''); if (!supabase) return; setHistoryLoading(true); const {data,error}=await supabase.rpc('get_shift_exchange_history_search',{p_group_name:null,p_unit_name:null,p_staff_directory_id:null,p_date_from:null,p_date_to:null,p_status:null,p_search:null,p_limit:5000,p_request_type:null}); if(error){setHistoryError(error.message);setHistoryRequests([])}else{setHistoryError('');setHistoryRequests((data??[]) as ShiftRequest[])} setHistoryLoading(false) }}>ล้างตัวกรอง</button>
                   <button className="secondary-button" type="button" disabled={!historyRequests.length} onClick={exportHistoryToExcel}><Download size={15}/> ส่งออก Excel (CSV)</button>
                 </div>
                 {historyError && <div className="notice warning"><p>{historyError}</p></div>}
