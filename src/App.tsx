@@ -309,7 +309,6 @@ export default function App() {
     requester_note: '',
   })
 
-  const profileStaff = staff.find(person => person.staff_directory_id === profile?.staff_directory_id)
   const isReferApprovalUser = [378, 411].includes(profile?.staff_directory_id ?? -1)
   const canBrowseHistory = Boolean(profile?.staff_directory_id)
   const historyGroupOptions = useMemo(() => [...new Set(staff.map(person => person.nursing_group).filter((value): value is string => Boolean(value?.trim())))].sort((a,b) => a.localeCompare(b, 'th')), [staff])
