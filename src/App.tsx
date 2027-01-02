@@ -108,7 +108,7 @@ type MonthlyMemoHistory = {
   created_at: string
 }
 
-const APP_VERSION = '2027.01.02.3'
+const APP_VERSION = '2027.01.02.4'
 
 const navigation = [
   { label: 'ภาพรวม', icon: ClipboardList },
@@ -271,7 +271,7 @@ export default function App() {
   const [historyStaffId, setHistoryStaffId] = useState('')
   const [historyFrom, setHistoryFrom] = useState('')
   const [historyTo, setHistoryTo] = useState('')
-  const [historyStatus, setHistoryStatus] = useState('')
+  const [historyStatuses, setHistoryStatuses] = useState<string[]>([])
   const [historyRequestType, setHistoryRequestType] = useState('')
   const [historySearch, setHistorySearch] = useState('')
   const [workspaceError, setWorkspaceError] = useState('')
@@ -587,15 +587,21 @@ export default function App() {
     if (!supabase || !canBrowseHistory) return
     setHistoryLoading(true)
     setHistoryError('')
-    const { data, error } = await supabase.rpc('get_shift_exchange_history_search', {
+    const statusesToSearch: (string | null)[] = historyStatuses.length ? historyStatuses : [null]
+    const results = await Promise.all(statusesToSearch.map(p_status => supabase.rpc('get_shift_exchange_history_search', {
       p_group_name: historyGroup || null, p_unit_name: historyUnit || null,
       p_staff_directory_id: historyStaffId ? Number(historyStaffId) : null,
       p_date_from: historyFrom || null, p_date_to: historyTo || null,
-      p_status: historyStatus || null, p_search: historySearch.trim() || null, p_limit: 5000,
+      p_status, p_search: historySearch.trim() || null, p_limit: 5000,
       p_request_type: historyRequestType || null,
-    })
-    if (error) { setHistoryError(error.message); setHistoryRequests([]) }
-    else setHistoryRequests((data ?? []) as ShiftRequest[])
+    })))
+    const failed = results.find(result => result.error)
+    if (failed?.error) { setHistoryError(failed.error.message); setHistoryRequests([]) }
+    else {
+      const unique = new Map<string, ShiftRequest>()
+      results.forEach(result => ((result.data ?? []) as ShiftRequest[]).forEach(request => unique.set(request.id, request)))
+      setHistoryRequests([...unique.values()].sort((a,b) => String(b.created_at ?? '').localeCompare(String(a.created_at ?? ''))).slice(0, 5000))
+    }
     setHistoryLoading(false)
   }
 
@@ -1400,7 +1406,7 @@ export default function App() {
                   <label>หน่วยงาน<select value={historyUnit} onChange={event => { setHistoryUnit(event.target.value); setHistoryStaffId('') }}><option value="">ทุกหน่วยงาน</option>{historyUnitOptions.map(unit => <option key={unit} value={unit}>{unit}</option>)}</select></label>
                   <label>บุคลากรผู้ขอ<select value={historyStaffId} onChange={event => setHistoryStaffId(event.target.value)}><option value="">ทุกคน</option>{historyStaffOptions.map(person => <option key={person.staff_directory_id} value={person.staff_directory_id}>{person.full_name}</option>)}</select></label>
                   <label>ประเภทเวร<select value={historyRequestType} onChange={event => setHistoryRequestType(event.target.value)}><option value="">ทุกประเภทเวร</option>{Object.entries(typeLabels).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-                  <label>สถานะคำขอ<select value={historyStatus} onChange={event => setHistoryStatus(event.target.value)}><option value="">ทุกสถานะ</option>{Object.entries(statusLabels).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+                  <fieldset className="history-status-filter"><legend>สถานะคำขอ</legend><div className="history-status-options">{Object.entries(statusLabels).map(([value,label]) => <label key={value}><input type="checkbox" checked={historyStatuses.includes(value)} onChange={event => setHistoryStatuses(current => event.target.checked ? [...current, value] : current.filter(status => status !== value))} />{label}</label>)}</div><small>{historyStatuses.length ? `เลือกแล้ว ${historyStatuses.length} สถานะ` : 'ทุกสถานะ'}</small></fieldset>
                   <label>ตั้งแต่วันที่<input type="date" value={historyFrom} onChange={event => setHistoryFrom(event.target.value)} /></label>
                   <label>ถึงวันที่<input type="date" value={historyTo} onChange={event => setHistoryTo(event.target.value)} /></label>
                   <label className="history-keyword">ค้นหาชื่อ/หมายเหตุ/เลขที่หนังสือ<input value={historySearch} onChange={event => setHistorySearch(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') void loadHistoryRequests() }} placeholder="พิมพ์คำค้นหา" /></label>
@@ -1408,7 +1414,7 @@ export default function App() {
                 <p className="history-result-note">ค้นหาครอบคลุมทุกหน่วยงาน แสดงผลสูงสุด 5,000 รายการต่อการค้นหา · ไฟล์ CSV รองรับการเปิดด้วย Microsoft Excel</p>
                 <div className="history-toolbar">
                   <button className="primary-button" type="button" disabled={historyLoading} onClick={loadHistoryRequests}>{historyLoading ? <RefreshCw size={15} className="spin" /> : <Search size={15}/>} ค้นหาประวัติ</button>
-                  <button className="secondary-button" type="button" onClick={async () => { setHistoryGroup(''); setHistoryUnit(''); setHistoryStaffId(''); setHistoryFrom(''); setHistoryTo(''); setHistoryStatus(''); setHistoryRequestType(''); setHistorySearch(''); if (!supabase) return; setHistoryLoading(true); const {data,error}=await supabase.rpc('get_shift_exchange_history_search',{p_group_name:null,p_unit_name:null,p_staff_directory_id:null,p_date_from:null,p_date_to:null,p_status:null,p_search:null,p_limit:5000,p_request_type:null}); if(error){setHistoryError(error.message);setHistoryRequests([])}else{setHistoryError('');setHistoryRequests((data??[]) as ShiftRequest[])} setHistoryLoading(false) }}>ล้างตัวกรอง</button>
+                  <button className="secondary-button" type="button" onClick={async () => { setHistoryGroup(''); setHistoryUnit(''); setHistoryStaffId(''); setHistoryFrom(''); setHistoryTo(''); setHistoryStatuses([]); setHistoryRequestType(''); setHistorySearch(''); if (!supabase) return; setHistoryLoading(true); const {data,error}=await supabase.rpc('get_shift_exchange_history_search',{p_group_name:null,p_unit_name:null,p_staff_directory_id:null,p_date_from:null,p_date_to:null,p_status:null,p_search:null,p_limit:5000,p_request_type:null}); if(error){setHistoryError(error.message);setHistoryRequests([])}else{setHistoryError('');setHistoryRequests((data??[]) as ShiftRequest[])} setHistoryLoading(false) }}>ล้างตัวกรอง</button>
                   <button className="secondary-button" type="button" disabled={!historyRequests.length} onClick={exportHistoryToExcel}><Download size={15}/> ส่งออก Excel (CSV)</button>
                 </div>
                 {historyError && <div className="notice warning"><p>{historyError}</p></div>}
