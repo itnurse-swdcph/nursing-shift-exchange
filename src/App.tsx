@@ -108,7 +108,7 @@ type MonthlyMemoHistory = {
   created_at: string
 }
 
-const APP_VERSION = '2027.01.02.1'
+const APP_VERSION = '2027.01.02.3'
 
 const navigation = [
   { label: 'ภาพรวม', icon: ClipboardList },
@@ -310,7 +310,7 @@ export default function App() {
   })
 
   const isReferApprovalUser = [378, 411].includes(profile?.staff_directory_id ?? -1)
-  const canBrowseHistory = Boolean(profile?.staff_directory_id)
+  const canBrowseHistory = Boolean(profile?.staff_directory_id) || isCentralAdmin
   const historyGroupOptions = useMemo(() => [...new Set(staff.map(person => person.nursing_group).filter((value): value is string => Boolean(value?.trim())))].sort((a,b) => a.localeCompare(b, 'th')), [staff])
   const historyUnitOptions = useMemo(() => [...new Set(staff.filter(person => !historyGroup || person.nursing_group === historyGroup).map(person => person.unit_name).filter((value): value is string => Boolean(value?.trim())))].sort((a,b) => a.localeCompare(b, 'th')), [staff, historyGroup])
   const historyStaffOptions = useMemo(() => staff.filter(person =>
