@@ -108,7 +108,7 @@ type MonthlyMemoHistory = {
   created_at: string
 }
 
-const APP_VERSION = '2027.01.02.4'
+const APP_VERSION = '2027.01.02.5'
 
 const navigation = [
   { label: 'ภาพรวม', icon: ClipboardList },
@@ -584,11 +584,12 @@ export default function App() {
   }
 
   async function loadHistoryRequests() {
-    if (!supabase || !canBrowseHistory) return
+    const client = supabase
+    if (!client || !canBrowseHistory) return
     setHistoryLoading(true)
     setHistoryError('')
     const statusesToSearch: (string | null)[] = historyStatuses.length ? historyStatuses : [null]
-    const results = await Promise.all(statusesToSearch.map(p_status => supabase.rpc('get_shift_exchange_history_search', {
+    const results = await Promise.all(statusesToSearch.map(p_status => client.rpc('get_shift_exchange_history_search', {
       p_group_name: historyGroup || null, p_unit_name: historyUnit || null,
       p_staff_directory_id: historyStaffId ? Number(historyStaffId) : null,
       p_date_from: historyFrom || null, p_date_to: historyTo || null,
