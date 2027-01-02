@@ -1180,3 +1180,21 @@ h1 { margin:0; font-size:26px; font-weight:700; }
 .push-qr { margin:8px 0; text-align:center; } .push-qr img { width:170px; height:170px; }
 .push-actions { display:flex; gap:10px; flex-wrap:wrap; margin-top:14px; } .push-actions button { flex:1; padding:8px 14px; }
 @media (max-width:700px) { .push-qr { display:none; } }
+
+
+/* Compact multi-select dropdown for history status filter */
+.history-status-field{display:flex;flex-direction:column;gap:7px;min-width:0;position:relative}
+.history-filter-caption{color:#536a7d;font-size:12px;font-weight:650}
+.history-status-dropdown{position:relative;min-width:0}
+.history-status-dropdown>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:40px;padding:9px 11px;border:1px solid #dce6ed;border-radius:9px;background:#fff;color:#29465b;font:inherit;font-size:13px;cursor:pointer}
+.history-status-dropdown>summary::-webkit-details-marker{display:none}
+.history-status-dropdown[open]>summary{border-color:#3184a5;box-shadow:0 0 0 3px rgba(49,132,165,.10)}
+.history-status-dropdown>summary svg{flex:0 0 auto;transform:rotate(90deg);transition:transform .15s ease}
+.history-status-dropdown[open]>summary svg{transform:rotate(-90deg)}
+.history-status-menu{position:absolute;z-index:30;top:calc(100% + 6px);left:0;width:min(320px,calc(100vw - 40px));max-height:340px;overflow:auto;padding:8px;background:#fff;border:1px solid #dce6ed;border-radius:12px;box-shadow:0 12px 30px rgba(20,48,68,.16)}
+.history-status-menu-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 5px 9px;border-bottom:1px solid #edf1f4;margin-bottom:5px;color:#29465b;font-size:12px}
+.history-status-menu-head button{border:0;background:transparent;color:#287a9a;font:inherit;font-size:12px;font-weight:650;cursor:pointer}
+.history-status-option{display:flex!important;flex-direction:row!important;align-items:center;gap:9px;padding:9px 7px;border-radius:7px;color:#29465b!important;font-size:13px!important;font-weight:500!important;cursor:pointer}
+.history-status-option:hover{background:#f2f7fa}
+.history-status-option input{width:16px!important;min-width:16px!important;height:16px;min-height:16px!important;margin:0;accent-color:#247b9b}
+.history-status-option span{line-height:1.35}
