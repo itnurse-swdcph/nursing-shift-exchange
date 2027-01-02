@@ -108,7 +108,7 @@ type MonthlyMemoHistory = {
   created_at: string
 }
 
-const APP_VERSION = '2027.01.02.5'
+const APP_VERSION = '2027.01.02.6'
 
 const navigation = [
   { label: 'ภาพรวม', icon: ClipboardList },
@@ -1407,7 +1407,7 @@ export default function App() {
                   <label>หน่วยงาน<select value={historyUnit} onChange={event => { setHistoryUnit(event.target.value); setHistoryStaffId('') }}><option value="">ทุกหน่วยงาน</option>{historyUnitOptions.map(unit => <option key={unit} value={unit}>{unit}</option>)}</select></label>
                   <label>บุคลากรผู้ขอ<select value={historyStaffId} onChange={event => setHistoryStaffId(event.target.value)}><option value="">ทุกคน</option>{historyStaffOptions.map(person => <option key={person.staff_directory_id} value={person.staff_directory_id}>{person.full_name}</option>)}</select></label>
                   <label>ประเภทเวร<select value={historyRequestType} onChange={event => setHistoryRequestType(event.target.value)}><option value="">ทุกประเภทเวร</option>{Object.entries(typeLabels).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-                  <fieldset className="history-status-filter"><legend>สถานะคำขอ</legend><div className="history-status-options">{Object.entries(statusLabels).map(([value,label]) => <label key={value}><input type="checkbox" checked={historyStatuses.includes(value)} onChange={event => setHistoryStatuses(current => event.target.checked ? [...current, value] : current.filter(status => status !== value))} />{label}</label>)}</div><small>{historyStatuses.length ? `เลือกแล้ว ${historyStatuses.length} สถานะ` : 'ทุกสถานะ'}</small></fieldset>
+                  <div className="history-status-field"><span className="history-filter-caption">สถานะคำขอ</span><details className="history-status-dropdown"><summary><span>{historyStatuses.length ? `เลือกแล้ว ${historyStatuses.length} สถานะ` : 'ทุกสถานะ'}</span><ChevronRight size={16}/></summary><div className="history-status-menu"><div className="history-status-menu-head"><strong>เลือกสถานะคำขอ</strong><button type="button" onClick={() => setHistoryStatuses([])}>ล้างการเลือก</button></div>{Object.entries(statusLabels).map(([value,label]) => <label className="history-status-option" key={value}><input type="checkbox" checked={historyStatuses.includes(value)} onChange={event => setHistoryStatuses(current => event.target.checked ? [...current, value] : current.filter(status => status !== value))}/><span>{label}</span></label>)}</div></details></div>
                   <label>ตั้งแต่วันที่<input type="date" value={historyFrom} onChange={event => setHistoryFrom(event.target.value)} /></label>
                   <label>ถึงวันที่<input type="date" value={historyTo} onChange={event => setHistoryTo(event.target.value)} /></label>
                   <label className="history-keyword">ค้นหาชื่อ/หมายเหตุ/เลขที่หนังสือ<input value={historySearch} onChange={event => setHistorySearch(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') void loadHistoryRequests() }} placeholder="พิมพ์คำค้นหา" /></label>
